@@ -3,10 +3,10 @@
 @using System.Globalization
 
 @*
-    The tracker: a Halo style radar centred on the player, front = up (docs/PLAN.md). Each sound heard pings as its own icon, coloured by threat level, at its distance when one was measured. The inner ring is 100 m, the outer 800 m: near shots spread out inside the inner ring, far ones sit between the two. A sound with no measured distance sits on the outer ring: no distance is invented. A sound not named yet is a dim arc there. Stereo cannot separate front from back, so a mark shows at its front azimuth and, faintly, at its mirror behind, until the view turning collapses the pair to one. A burst is many events on one spot: the newest stands for them. Sized by its container, so the same markup serves the in-page corner HUD and the PiP window.
+    The tracker: a Halo style radar centred on the player, front = up (docs/PLAN.md). Each sound heard pings as its own icon, coloured by threat level, at its distance when one was measured. The inner ring is 100 m, the outer 800 m: near shots spread out inside the inner ring, far ones sit between the two. A sound with no measured distance sits outside the rings with a tick, by direction only: no distance is invented, and the 800 m ring is not one (TJ, 2026-11-27: an agroed infected at arm's length drew at 800 m). Only what SoundMarks.Spot allows is drawn: no arc for a sound not named yet, no weather, no own sounds, nothing untested or of no threat. Stereo cannot separate front from back, so a mark shows at its front azimuth and, faintly, at its mirror behind, until the view turning collapses the pair to one. A burst is many events on one spot: the newest stands for them. Sized by its container, so the same markup serves the in-page corner HUD and the PiP window.
 *@
 <div class="hud">
-    <svg class="hud-radar" viewBox="-60 -60 120 120" aria-label="Sound direction">
+    <svg class="hud-radar" viewBox="-64 -64 128 128" aria-label="Sound direction">
         <circle r="50" class="hud-ring" />
         <circle r="30" class="hud-ring hud-ring-inner" />
         <line x1="0" y1="-54" x2="0" y2="-46" class="hud-north" />
@@ -15,15 +15,14 @@
         <text x="1.5" y="-51" class="hud-scale">800</text>
         @foreach (var m in Marks())
         {
-            @if (m.Mark == null)
+            var (x, y) = Polar(m.Azimuth, RingRadius * m.Radius);
+            @if (m.DirectionOnly)
             {
-                <path d="@Arc(m.Azimuth, m.Size)" class="hud-event hud-pending" style="opacity:@F(m.Alpha)" />
+                var (tx0, ty0) = Polar(m.Azimuth, RingRadius);
+                var (tx1, ty1) = Polar(m.Azimuth, RingRadius * 1.07);
+                <line x1="@F(tx0)" y1="@F(ty0)" x2="@F(tx1)" y2="@F(ty1)" class="hud-tick lvl-@m.Level.ToString().ToLowerInvariant()" style="opacity:@F(m.Alpha)" />
             }
-            else
-            {
-                var (x, y) = Polar(m.Azimuth, RingRadius * m.Radius);
-                <SoundIcon Icon="@m.Icon" Level="@m.Level" Measured="@m.Mark.Measured" X="@x" Y="@y" Alpha="@m.Alpha" Ghost="@m.Ghost" />
-            }
+            <SoundIcon Icon="@m.Icon" Level="@m.Level" Measured="@m.Mark.Measured" X="@x" Y="@y" Alpha="@m.Alpha" Ghost="@m.Ghost" />
         }
         @if (Session.LastStereo is StereoFrame s && s.Rms > 1e-4f)
         {
@@ -49,11 +48,16 @@
 
 @code {
     [Parameter, EditorRequired] public CaptureSession Session { get; set; } = default!;
+    /// <summary>List every named sound, not only what the radar draws (<c>?all=1</c>, for the lab).</summary>
+    [Parameter] public bool ListAll { get; set; }
 
     static readonly TimeSpan Life = TimeSpan.FromSeconds(5);
     const double RingRadius = 50;
 
-    readonly record struct Drawn(SoundMark? Mark, string Icon, ThreatLevel Level, double Azimuth, double Radius, double Alpha, double Size, bool Ghost);
+    /// <summary>Where a sound with no measured distance sits: just outside the outer ring.</summary>
+    const double DirectionOnlyRadius = 1.14;
+
+    readonly record struct Drawn(SoundMark Mark, string Icon, ThreatLevel Level, double Azimuth, double Radius, double Alpha, bool Ghost, bool DirectionOnly);
 
     // Newest first, so the newest of a spot stands for it. The solid marks merge among themselves, and so do their mirrors.
     List<Drawn> Marks()
@@ -62,21 +66,21 @@
         var ghosts = new List<Drawn>();
         foreach (var (ev, alpha) in Recent().Reverse())
         {
-            if (SoundMarks.IsAmbient(ev.Label)) continue;
-            var mark = SoundMarks.For(ev.Label);
-            if (ev.Label != null && (mark == null || !SoundMarks.PingsOnRadar(mark))) continue;
+            var spot = SoundMarks.Spot(ev.Label, ev.DistanceMeters);
+            if (spot == RadarSpot.None) continue;
+            var mark = SoundMarks.For(ev.Label)!;
             // World-anchored: since the event the view turned by (now - then), so the sound is that much the other way.
             double turned = Session.ViewYawDegrees - ev.ViewYawAtEvent;
             double front = ev.CalibratedAzimuth - turned;
             double behind = 180 - ev.CalibratedAzimuth - turned;
-            double size = 3 + Math.Clamp(ev.RiseDb, 0, 40) / 12;
-            double radius = ev.DistanceMeters is double metres ? DistanceProbe.RadarFraction(metres) : 1;
+            bool directionOnly = spot == RadarSpot.DirectionOnly;
+            double radius = ev.DistanceMeters is double metres && !directionOnly ? DistanceProbe.RadarFraction(metres) : DirectionOnlyRadius;
             var side = Session.SideOf(ev.TrackId);
             // Resolved tracks draw only their side; unresolved ones show the front reading and its faint mirror behind.
-            var level = mark != null ? SoundMarks.LevelOf(mark, ev.DistanceMeters, ev.GunFamily) : ThreatLevel.Info;
-            string icon = mark != null ? SoundMarks.IconOf(mark, ev.GunFamily) : "";
-            solid.Add(new Drawn(mark, icon, level, side == SourceSide.Back ? behind : front, radius, alpha, size, false));
-            if (side == SourceSide.Unknown && mark != null) ghosts.Add(new Drawn(mark, icon, level, behind, radius, alpha * 0.35, size, true));
+            var level = SoundMarks.LevelOf(mark, ev.DistanceMeters, ev.GunFamily);
+            string icon = SoundMarks.IconOf(mark, ev.GunFamily);
+            solid.Add(new Drawn(mark, icon, level, side == SourceSide.Back ? behind : front, radius, alpha, false, directionOnly));
+            if (side == SourceSide.Unknown) ghosts.Add(new Drawn(mark, icon, level, behind, radius, alpha * 0.35, true, directionOnly));
         }
         var drawn = new List<Drawn>();
         foreach (var list in new[] { ghosts, solid })
@@ -88,7 +92,7 @@
         return drawn;
     }
 
-    static string Reading(SoundEvent ev) => ev.DistanceMeters is double m ? DistanceProbe.Describe(m) : $"{F0(ev.LevelDb)} dB";
+    static string Reading(SoundEvent ev) => ev.DistanceMeters is double m ? DistanceProbe.Describe(m) : "range ?";
 
     IEnumerable<(SoundEvent ev, double alpha)> Recent()
     {
@@ -96,7 +100,7 @@
         foreach (var e in Session.Events)
         {
             double age = (now - e.Time).TotalSeconds;
-            if (age < Life.TotalSeconds) yield return (e, 1 - age / Life.TotalSeconds);
+            if (age < Life.TotalSeconds && SoundMarks.Listed(e.Label, ListAll)) yield return (e, 1 - age / Life.TotalSeconds);
         }
     }
 
@@ -105,14 +109,6 @@
     {
         double a = azimuthDegrees * Math.PI / 180;
         return (r * Math.Sin(a), -r * Math.Cos(a));
-    }
-
-    // A short arc on the ring, half-width in degrees grows with the onset's rise.
-    static string Arc(double azimuthDegrees, double halfWidth)
-    {
-        var (x0, y0) = Polar(azimuthDegrees - halfWidth * 2, 50);
-        var (x1, y1) = Polar(azimuthDegrees + halfWidth * 2, 50);
-        return $"M {F(x0)} {F(y0)} A 50 50 0 0 1 {F(x1)} {F(y1)}";
     }
 
     string Label(SoundEvent ev)

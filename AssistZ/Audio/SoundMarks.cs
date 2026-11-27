@@ -5,6 +5,9 @@ namespace AssistZ.Audio
     /// <summary>How much a sound matters on the radar. Colour says this; the icon says what it is.</summary>
     public enum ThreatLevel { Info, Low, Medium, High }
 
+    /// <summary>Where a sound sits on the radar: nowhere, at its measured distance, or by direction only outside the rings.</summary>
+    public enum RadarSpot { None, AtDistance, DirectionOnly }
+
     /// <summary>How a named sound shows on the radar.</summary>
     /// <param name="Icon">Key into <see cref="SoundMarks.Icons"/>.</param>
     /// <param name="Measured">The name has been tested against the game's own logs. A word that only comes from CLAP's prompts has not: "zombie groaning" comes with an infected within 15 m just 32% of the time.</param>
@@ -25,8 +28,22 @@ namespace AssistZ.Audio
             return mark.Measured || mark.Title.StartsWith("Maybe") ? mark.Title : mark.Title + "?";
         }
 
-        /// <summary>Only names tested against the game's logs get a place on the radar. TJ's first real play (2026-11-06): breaking a stick, swimming and walking showed as footsteps far out in front, from CLAP's closest word, a sound at centre, and no distance. The list still shows the guess, marked as one.</summary>
-        public static bool PingsOnRadar(SoundMark mark) => mark.Measured;
+        /// <summary>Only names tested against the game's logs, and that matter, get a place on the radar. TJ's first real play (2026-11-06): breaking a stick, swimming and walking showed as footsteps far out in front, from CLAP's closest word, a sound at centre, and no distance. TJ, 2026-11-27: noise from "things that are either not there, wrongly labeld or don't matter" drowns what does matter, so Info (thunder) no longer pings either.</summary>
+        public static bool PingsOnRadar(SoundMark mark) => mark.Measured && mark.Level > ThreatLevel.Info;
+
+        /// <summary>
+        /// Where a sound goes on the radar (TJ, 2026-11-27). Not at all: a sound with no name yet (it drew a dim arc for every onset, most of them nothing), weather, the player's own sounds, and names never tested or of no threat. At its distance, when one was measured. Otherwise by direction only, outside the rings: an agroed infected at arm's length used to sit on the ring that reads 800 m, since only gunfire has a distance.
+        /// </summary>
+        public static RadarSpot Spot(string? label, double? meters)
+        {
+            if (label == null || IsAmbient(label)) return RadarSpot.None;
+            var mark = For(label);
+            if (mark == null || !PingsOnRadar(mark)) return RadarSpot.None;
+            return meters is double ? RadarSpot.AtDistance : RadarSpot.DirectionOnly;
+        }
+
+        /// <summary>The list under the radar shows what the radar shows, so it no longer fills with weather, "You, moving" and untested guesses. <c>?all=1</c> lists everything, for the lab.</summary>
+        public static bool Listed(string? label, bool all) => all ? label != null : Spot(label, null) != RadarSpot.None;
 
         static readonly Dictionary<string, SoundMark> ByLabel = new()
         {

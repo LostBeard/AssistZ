@@ -4,6 +4,41 @@ READ THIS FIRST, after any context reset. Keep it current: when TJ and an agent 
 
 Other sources, in order: `../dayz_assistive_system_overview.md` (one folder above this repo: the original architecture and Cortana addendum), `docs/roadmap.md` (TJ's tracking wishes, what is verified done), `docs/dayz-audio-findings.md` (measured facts), `docs/lab-handoff.md` (running lab record).
 
+## START HERE: restart, 2026-11-27 (TJ: "As of right now, AssistZ does not assist at all")
+
+TJ's words: "Currently it does nothing useful. So much "noise" on the radar from things that are either not there, wrongly labeld or don't matter that real things that DO matter are drowned out or mislabeled, positioned incorrectly or other. There have been SpawnDev. librariy updates since yo ulast worked on AssistZ that should be used, and I would like to start work on the ML that uses the video stream as the part that uses the audio stream is gettign us nowhere fast at the cost of limited resources. If yo uhave some actual good ideas for gettign the audio workign better I am down for tryign them, but I think the video stream part will help strengthen the audio data so we can actually get some useful information from the streams like current location, and map related stuff like resources nearby that may be of use. one of the features i would like to add eventually woudl be a the ability to talk to an llm in AssistZ that I can tell what I am lookign for and it will help me find palces on the current map near me that may have them."
+
+**This section outranks the older order below.** The older sections stay as the record.
+
+Where the noise comes from, read from the code and the sound bank table further down (2026-11-27):
+- **Not there:** every detector event shows as a dim arc on the rim before it has a name (`RadarHud.Marks`, `Mark == null`), and every mark not yet resolved front or back also draws a faint mirror behind.
+- **Positioned wrong:** only gunfire has a distance. Everything else (agroed infected, gas strike, heli crash, thunder) sits on the outer ring, which is labelled 800 m. An agroed infected at arm's length draws at 800 m.
+- **Don't matter:** thunder pings, and so does any burst of weather the probe calls thunder.
+- **Wrongly labelled:** the shipped probe on the game's whole sound bank, clean samples at -6 dB: 13% of non-gun sounds called gunfire, footsteps 39% and player voices 46% called agroed infected, water 56% and doors 41% called gas strike. These are the "measured" classes, so they reach the radar.
+
+### The order now
+1. **Quiet, honest radar, no new ML.** No arc for an unnamed sound. Weather never on the radar. A sound with no measured distance is not drawn on a ring that means a distance: it shows as a direction tick outside the rings. Unit tests for each.
+2. **Libraries:** SpawnDev.ILGPU.ML 5.8.35, SpawnDev.ILGPU 5.4.54, SpawnJS 3.0.12, SpawnJS.Blazor 3.0.8 (all on nuget.org). Check: CLAP same on a replay (`Lab/clap_same.py`), app builds and runs live.
+3. **Audio, the one idea worth its cost: the open-set probe as a veto, not a replacement.** The open-set candidate (`open_all`, lab weight 3) cut false gunfire on unseen kinds of sound from 12.9% to under 1%, but lost rain-covered gunfire (92 to 64 of 103), which fell to "no name", not to another class. So: keep the shipped probe's call, and drop it only when the open-set probe confidently names something else (footsteps, water, door, animal, voice). Rain-covered gunfire gets no name from the open-set probe, so nothing vetoes it. Fully testable offline on embeddings already on disk (bank clips out of fold, the lab replays). Limits written below before any number is read.
+4. **Video, the main line from here:**
+   a. D-FINE-S through `DetrDetectionPipeline` (ML 5.8.7 on, Tuvok fixed the shape bugs) in place of YOLOv8n in `SightPass`. Speed on the RX 590 with capture, then setup 4's limits on fresh runs, still and moving, with its bar and K written first. Then a calm infected reaches the radar.
+   b. Video checks audio: the picture says whether the player is moving, swimming (sea surface fills the lower frame) or firing (kick and flash). A sound named infected, footsteps or gunfire while the player is plainly making that sound becomes "you".
+   c. Which map, from the loading screen and the in-game map. Then location (below).
+5. **Where am I, and what is near.** Needs TJ's call on map data (below). Routes, cheapest first: the player says where they are (to the assistant in 6); town signs read by OCR; view-turn plus walking dead reckoning from a known start; place recognition from a dense lab survey (1 km spacing failed: barely above chance, and the positive control was never run).
+6. **Ask AssistZ (TJ's wish, later):** a small LLM in the browser (`GgufTextGenerationPipeline`, Qwen3 GGUF, already in ML at about 250 tokens/s on the RTX 4070; RX 590 not measured) with tools over a map knowledge base: places, building types, loot categories. "Where can I find a car battery near Elektro" becomes a query, and the LLM only phrases the answer. It never invents a place: every place it names comes from the knowledge base.
+
+### Open for TJ
+- **Map data for 5 and 6.** Building positions and their loot categories are in the game's own economy files (`mapgrouppos.xml`, `mapgroupproto.xml`, `types.xml`). Earlier rule: never commit that content, as the repo is public. Choices: ship derived data (needs Bohemia's terms read first), or the app reads the files from the player's own disk at run time (File System Access) and nothing is shipped.
+
+### The veto, limits written before any number (2026-11-27)
+Rule: the shipped probe names the sound as now. If that name reaches the radar (gunfire, agroed infected, gas strike, heli crash) and the open-set probe's top class is a kind of sound that is no threat (footsteps, water, door, animal, voice, world object, vehicle handling and so on) at probability at least `v`, the sound gets no name. `v` is chosen on whole-gun folds and validation kinds of sound only (`Lab/veto_cv.py`), at the smallest `v` where unseen guns lose no more than 2 points.
+Then read once, against the shipped probe on the same clips:
+- Bank kinds of sound held out of the open-set fit, -6 and -24 dB: false gunfire at most 2% (shipped 12.9, 5.3); false agroed infected on sounds that are not infected at most 5%; false gas strike at most 2%.
+- Unseen guns' shots called gunfire: no more than 3 points under the shipped probe at each level.
+- Real game mixes never in the open-set fit: gunfire in rain storm, dry storm and rain each lose no more than 2 shots against the shipped probe (92/103, 116/118, 126/127); agroed infected in the attack runs no more than 3 points under shipped.
+- ESC-50: false gunfire and false gas strike each at most 2%.
+These folders and runs have been read before (the test kinds found the label bug), so they choose; they do not prove. The test that counts is fresh: a driven run doing what players do (swim, walk on each surface, break sticks, open doors, eat, reload), false names per minute against the shipped probe, then TJ plays.
+
 ## Public, 2026-11-06 (TJ's call)
 
 The repo is public, with a fresh history and the app on GitHub Pages (`.github/workflows/deploy-to-github-pages.yml`, run by hand, so the page stays steady while work goes on: run it only for a build that has passed). The goal in the README is TJ's: demonstrating SpawnDev.ILGPU.ML on real time audio and video in the browser.

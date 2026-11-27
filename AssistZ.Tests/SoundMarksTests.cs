@@ -209,6 +209,49 @@ namespace AssistZ.Tests
             Assert.Equal("Gunshot", SoundMarks.Name("gunshot"));
         }
 
+        // TJ, 2026-11-27: the radar was full of things "not there, wrongly labeld or don't matter".
+        [Fact]
+        public void Radar_DrawsOnlyNamedTestedThreats()
+        {
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot(null, null));              // not named yet: was a dim arc for every onset
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("rain", null));
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("wind", null));
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("own move", null));
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("own shot", 5));
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("thunder", null));         // Info: does not matter
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("footsteps", null));       // never tested
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("explosion", 40));         // never tested, even with a distance
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot("no such word", null));
+            Assert.False(SoundMarks.PingsOnRadar(SoundMarks.For("thunder")!));
+        }
+
+        [Fact]
+        public void Radar_PutsASoundAtADistanceOnlyWhenOneWasMeasured()
+        {
+            Assert.Equal(RadarSpot.AtDistance, SoundMarks.Spot("gunshot", 50));
+            Assert.Equal(RadarSpot.AtDistance, SoundMarks.Spot("automatic fire", 700));
+            Assert.Equal(RadarSpot.DirectionOnly, SoundMarks.Spot("gunshot", null));
+            // No distance is measured for these: they sat on the ring that reads 800 m.
+            Assert.Equal(RadarSpot.DirectionOnly, SoundMarks.Spot("infected attack", null));
+            Assert.Equal(RadarSpot.DirectionOnly, SoundMarks.Spot("gas strike", null));
+            Assert.Equal(RadarSpot.DirectionOnly, SoundMarks.Spot("heli crash", null));
+        }
+
+        [Fact]
+        public void List_ShowsWhatTheRadarShows_UnlessAskedForAll()
+        {
+            Assert.True(SoundMarks.Listed("gunshot", false));
+            Assert.True(SoundMarks.Listed("infected attack", false));
+            Assert.False(SoundMarks.Listed("own move", false));
+            Assert.False(SoundMarks.Listed("rain", false));
+            Assert.False(SoundMarks.Listed("footsteps", false));
+            Assert.False(SoundMarks.Listed("thunder", false));
+            Assert.False(SoundMarks.Listed(null, false));
+            Assert.True(SoundMarks.Listed("footsteps", true));
+            Assert.True(SoundMarks.Listed("own move", true));
+            Assert.False(SoundMarks.Listed(null, true));
+        }
+
         [Fact]
         public void OnlyTestedNames_ClaimToBeMeasured()
         {

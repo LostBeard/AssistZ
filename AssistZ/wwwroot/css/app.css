@@ -206,9 +206,8 @@ select { padding: 0 4px; background: var(--surface); }
 .hud-ring-inner { stroke: rgba(255, 255, 255, 0.06); }
 .hud-north { stroke: var(--accent); stroke-width: 1.2; stroke-linecap: round; }
 .hud-self { fill: var(--text); }
-.hud-event { fill: none; stroke: var(--event); stroke-width: 3; stroke-linecap: round; }
-.hud-ghost { stroke-dasharray: 1.5 2.5; }
-.hud-event.hud-pending { stroke: rgba(232, 237, 242, 0.3); stroke-width: 1.5; }
+/* A sound with no measured distance: a tick from the outer ring out to its icon. */
+.hud-tick { stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 /* Threat levels: colour says how bad, the icon says what (docs/PLAN.md). */
 .lvl-high { color: #ff4d4d; }
 .lvl-medium { color: #ff9f2e; }

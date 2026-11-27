@@ -22,11 +22,11 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.14" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.14" PrivateAssets="all" />
     <!-- SpawnJS pinned to the version SpawnDev.ILGPU.ML requires so the graph does not resolve two. -->
-    <PackageReference Include="SpawnDev.SpawnJS" Version="3.0.8" />
-    <PackageReference Include="SpawnDev.SpawnJS.Blazor" Version="3.0.7" />
-    <PackageReference Include="SpawnDev.ILGPU.ML" Version="5.8.5" />
+    <PackageReference Include="SpawnDev.SpawnJS" Version="3.0.12" />
+    <PackageReference Include="SpawnDev.SpawnJS.Blazor" Version="3.0.8" />
+    <PackageReference Include="SpawnDev.ILGPU.ML" Version="5.8.35" />
     <!-- 5.4.15: the canvas renderers size the attached canvas to the frame (ML local.15 alone would resolve 5.4.15-local.5). -->
-    <PackageReference Include="SpawnDev.ILGPU" Version="5.4.16" />
+    <PackageReference Include="SpawnDev.ILGPU" Version="5.4.54" />
     <!-- WORKAROUND for dotnet/runtime#135090 (TJ approved 2026-11-23): a boot file the browser cached as an error (GitHub Pages
          503, 2026-11-21) bricked this app until the cache entry was replaced by hand. Retries a failed force-cache boot fetch once
          with cache: "reload". Remove when the runtime fixes it (LostBeard/SpawnDev.Blazor.BootRecovery#1). -->

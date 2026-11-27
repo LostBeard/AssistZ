@@ -77,7 +77,7 @@
             }
             <div id="az-hud-home" class="hud-home">
                 <div id="az-hud">
-                    <RadarHud Session="Session" />
+                    <RadarHud Session="Session" ListAll="@(All == 1)" />
                 </div>
             </div>
             @if (Session.Error != null)
@@ -154,6 +154,7 @@
     [SupplyParameterFromQuery(Name = "replay")] public int? Replay { get; set; }
     [SupplyParameterFromQuery(Name = "skip")] public int? Skip { get; set; }
     [SupplyParameterFromQuery(Name = "see")] public int? See { get; set; }
+    [SupplyParameterFromQuery(Name = "all")] public int? All { get; set; }
 
     SoundLabeler Labeler => Session.Labeler;
 
