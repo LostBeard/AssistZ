@@ -27,6 +27,15 @@ Where the noise comes from, read from the code and the sound bank table further 
 5. **Where am I, and what is near.** Needs TJ's call on map data (below). Routes, cheapest first: the player says where they are (to the assistant in 6); town signs read by OCR; view-turn plus walking dead reckoning from a known start; place recognition from a dense lab survey (1 km spacing failed: barely above chance, and the positive control was never run).
 6. **Ask AssistZ (TJ's wish, later):** a small LLM in the browser (`GgufTextGenerationPipeline`, Qwen3 GGUF, already in ML at about 250 tokens/s on the RTX 4070; RX 590 not measured) with tools over a map knowledge base: places, building types, loot categories. "Where can I find a car battery near Elektro" becomes a query, and the LLM only phrases the answer. It never invents a place: every place it names comes from the knowledge base.
 
+### D-FINE-S in place of YOLOv8n (2026-11-27)
+**Speed on the RX 590** (`/vision?model=detr&capture=1`, `DetrDetectionPipeline`, ML 5.8.35, 64 frames of see18): capture live, 1,326 dispatches; 100 ms a 640 tile, 112 ms the whole frame with its upload; without capture 94-120 ms. YOLOv8n: 55 and 64. So setup 4's four passes cost about 410 ms alone against 230, and 2 a second beside the sound work is not given. D-FINE-N gets the same measurement next; fewer passes (whole frame and two tiles) is the other way.
+**How its setup is chosen, written before any of its scores was read.** On the runs that chose setup 4 (still see18 to see27, every 2nd frame; then moving see29, 31, 32, 34, 37 to 42), the movement rule and inventory rule as in setup 4, `Lab/see_score.py 0 plan4` with `SEE_FULL`, `SEE_TILE`, `SEE_CONF`, `SEE_K`:
+- Bars from 0.3, 0.35, 0.4, 0.45, 0.5, 0.6 for the whole frame and for tiles, strong box 0.6 or 0.7.
+- Pick the setting that sights the most 10-30 m slots with no false sighting at rest and no more than YOLOv8n's setup 4 during slots on the same runs; ties go to the higher bars.
+- K: the median fit on those runs' boxes, rounded to 10.
+- Reported, no limit: 30-50 m and 50-70 m boxes against YOLOv8n's.
+Then its test, on fresh runs, with setup 4's limits unchanged (still and moving, three runs each of dusk, rain, noon, at least 12 slots each), plus speed live beside the sound work at 2 passes a second or better. Nothing reaches the radar until all pass.
+
 ### Open for TJ
 - **Map data for 5 and 6.** Building positions and their loot categories are in the game's own economy files (`mapgrouppos.xml`, `mapgroupproto.xml`, `types.xml`). Earlier rule: never commit that content, as the repo is public. Choices: ship derived data (needs Bohemia's terms read first), or the app reads the files from the player's own disk at run time (File System Access) and nothing is shipped.
 

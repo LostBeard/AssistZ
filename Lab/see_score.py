@@ -14,10 +14,11 @@ def column(rel):
     return 800 + F * math.tan(math.radians(rel)) if abs(rel) < 89 else (-1e9 if rel < 0 else 1e9)
 
 
-K = 1268
+# Setup 4's numbers were measured on YOLOv8n. Another detector has its own confidences and box heights: SEE_K, SEE_FULL and SEE_TILE set them (D-FINE-S, 2026-11-27).
+K = float(os.environ.get("SEE_K", "1268"))
 BAR = float(sys.argv[1])
 # The setup docs/PLAN.md fixed before the fresh runs. The bar argument is ignored for it.
-PLAN_BARS = {"full": 0.25, "tile0": 0.35, "tile1": 0.35, "tile2": 0.35}
+PLAN_BARS = {"full": float(os.environ.get("SEE_FULL", "0.25")), **{t: float(os.environ.get("SEE_TILE", "0.35")) for t in ("tile0", "tile1", "tile2")}}
 KINDS = {"plan": tuple(PLAN_BARS), "plan2": tuple(PLAN_BARS), "plan3": tuple(PLAN_BARS), "plan4": tuple(PLAN_BARS), "tiles": ("tile0", "tile1", "tile2"), "full": ("full",), "both": ("full", "tile0", "tile1", "tile2"), "zoom": tuple(f"zoom{i}" for i in range(12)), "zoomtiles": tuple(f"zoom{i}" for i in range(12)) + ("tile0", "tile1", "tile2")}[sys.argv[2]]
 args = sys.argv[3:]
 BANDS = ((0, 10), (10, 20), (20, 30), (30, 50), (50, 70), (70, 100), (100, 150))
