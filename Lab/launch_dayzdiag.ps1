@@ -63,7 +63,8 @@ $server = Start-Process -FilePath $exe -WorkingDirectory $DayZ -ArgumentList $se
 # clients only after the server's script log shows the Mission module loaded; on "Can't compile" stop here.
 $serverStart = Get-Date
 $compiled = $false
-for ($i = 0; $i -lt 120; $i++) {
+# 180 s: the first start after a fresh install read everything cold and passed 60 s with no error (2026-11-27). A compile error still stops this at once.
+for ($i = 0; $i -lt 360; $i++) {
     $log = Get-ChildItem "$serverProfiles\script_*.log" -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -gt $serverStart.AddSeconds(-2) } | Sort-Object CreationTime -Descending | Select-Object -First 1
     if ($log) {
         $text = Get-Content $log.FullName -Raw -ErrorAction SilentlyContinue
@@ -77,7 +78,7 @@ for ($i = 0; $i -lt 120; $i++) {
     if ($server.HasExited) { throw "server exited before its scripts compiled" }
     Start-Sleep -Milliseconds 500
 }
-if (-not $compiled) { if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }; throw "server scripts did not finish compiling in 60 s" }
+if (-not $compiled) { if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }; throw "server scripts did not finish compiling in 180 s" }
 "server scripts compiled"
 # Give the server time to load the world and the economy before the client tries to join.
 Start-Sleep -Seconds $ClientDelaySeconds

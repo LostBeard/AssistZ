@@ -101,6 +101,25 @@ foreach ($t in $toggles) {
 $buttons = Find-All $picker 'Share*' 'MdTextButton'
 "share button: " + (($buttons | ForEach-Object { "'$($_.Current.Name)' enabled=$($_.Current.IsEnabled)" }) -join ' | ')
 $share = $buttons | Select-Object -First 1
+# Chrome 158 (2026-11-27): Invoke on the source left Share disabled, so nothing was chosen. Click the source's tile with the real mouse, as a person does, and wait for Share.
+if ($share -and -not $share.Current.IsEnabled) {
+    Add-Type -Namespace AZ -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.UIntPtr e);'
+    $r = $source.Current.BoundingRectangle
+    "clicking the source tile at $([int]($r.X + $r.Width / 2)), $([int]($r.Y + $r.Height / 2))"
+    [AZ.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+    Start-Sleep -Milliseconds 150
+    [AZ.Mouse]::mouse_event(0x2, 0, 0, 0, [System.UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [AZ.Mouse]::mouse_event(0x4, 0, 0, 0, [System.UIntPtr]::Zero)
+    $until = (Get-Date).AddSeconds(5)
+    while (-not $share.Current.IsEnabled -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 250 }
+    # The click may reset the audio toggles: set them again.
+    foreach ($t in (Find-All $picker '*audio*' 'ToggleButton' | Where-Object { -not $_.Current.IsOffscreen })) {
+        $p = $t.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $want = if ($t.Current.Name -like $Audio) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
+        if ($p.Current.ToggleState -ne $want) { $p.Toggle(); Start-Sleep -Milliseconds 300 }
+        "  '$($t.Current.Name)' now $($p.Current.ToggleState)"
+    }
+    "share button after click: enabled=$($share.Current.IsEnabled)"
+}
 if (-not $share -or -not $share.Current.IsEnabled) { "SHARE NOT AVAILABLE"; exit 1 }
 $share.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 "SHARED"
