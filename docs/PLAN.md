@@ -34,6 +34,7 @@ Where the noise comes from, read from the code and the sound bank table further 
 - Pick the setting that sights the most 10-30 m slots with no false sighting at rest and no more than YOLOv8n's setup 4 during slots on the same runs; ties go to the higher bars.
 - K: the median fit on those runs' boxes, rounded to 10.
 - Reported, no limit: 30-50 m and 50-70 m boxes against YOLOv8n's.
+**Still runs, by that rule (see18 to see27, `Lab/see_sweep.py`): whole frame 0.6, tiles 0.6, strong box 0.7.** Only tile bars of 0.6 kept false sightings at zero. Sighted 38 of 39 slots (YOLOv8n 38), 0 false at rest in 34.7 min and 0 during slots. Frames with a box at the infected, D-FINE-S against YOLOv8n: 10-20 m 95% and 91%, 20-30 m 89% and 89%, 30-50 m 20% and 17%, 50-70 m 18% and 9%. Bearing 0.34 degrees median. K fits at 1279 pooled (dusk 1211, rain 1359, noon 1262). The moving runs come next, then K is fixed.
 Then its test, on fresh runs, with setup 4's limits unchanged (still and moving, three runs each of dusk, rain, noon, at least 12 slots each), plus speed live beside the sound work at 2 passes a second or better. Nothing reaches the radar until all pass.
 
 ### Open for TJ
