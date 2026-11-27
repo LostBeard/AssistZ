@@ -32,24 +32,24 @@ namespace AssistZ.Tests
             Assert.Equal(kept, SightRules.Keep(new SightBox(kind, 100, y, 30, 60, conf)));
 
         [Theory]
-        [InlineData("full", 0.6f, true)]
-        [InlineData("full", 0.59f, false)]
-        [InlineData("tile2", 0.6f, true)]
-        [InlineData("tile2", 0.59f, false)]
+        [InlineData("full", 0.75f, true)]
+        [InlineData("full", 0.74f, false)]
+        [InlineData("tile2", 0.65f, true)]
+        [InlineData("tile2", 0.64f, false)]
         public void DFineS_HasItsOwnBars(string kind, float conf, bool kept) =>
             Assert.Equal(kept, SightRules.Keep(new SightBox(kind, 100, 400, 30, 60, conf), SightSetup.DFineS));
 
         [Fact]
         public void DFineS_NeedsAStrongerBoxAndHasItsOwnDistance()
         {
-            Assert.Equal(1280 / 64.0, SightRules.MetersOf(64, SightSetup.DFineS), 6);
-            // Moves, but its best box is 0.65: enough for YOLOv8n's 0.6, not for D-FINE-S's 0.7.
+            Assert.Equal(1350 / 64.0, SightRules.MetersOf(64, SightSetup.DFineS), 6);
+            // Moves, and its best box is 0.7, kept by both: enough for YOLOv8n's 0.6, not for D-FINE-S's 0.8.
             var yolo = new SightTracker(SightSetup.Yolo4);
             var dfine = new SightTracker(SightSetup.DFineS);
             bool yoloSaw = false, dfineSaw = false;
             for (int i = 0; i < 10; i++)
             {
-                var b = new[] { Box(500 + i * 3, conf: 0.65f) };
+                var b = new[] { Box(500 + i * 3, conf: 0.7f) };
                 yoloSaw |= yolo.Update(i * 0.5, b).Count > 0;
                 dfineSaw |= dfine.Update(i * 0.5, b).Count > 0;
             }

@@ -15,8 +15,8 @@ namespace AssistZ.Video
     {
         /// <summary>Setup 4, YOLOv8n: passed every written limit, still and moving, but speed live. The lab's yardstick only: its weights are AGPL and do not ship.</summary>
         public static readonly SightSetup Yolo4 = new("YOLOv8n setup 4", 0.25f, 0.35f, 0.6f, 1268);
-        /// <summary>D-FINE-S (Apache-2.0), chosen by the rule written before its scores, on the still runs see18 to see27: 38 of 39 slots, 0 false sightings, further than YOLOv8n at 50-70 m. K fits 1279 there; fixed after the moving runs. Not yet tested on fresh runs.</summary>
-        public static readonly SightSetup DFineS = new("D-FINE-S", 0.6f, 0.6f, 0.7f, 1280);
+        /// <summary>D-FINE-S (Apache-2.0), chosen on the runs that chose setup 4, still and moving (see18 to see42, Lab/see_sweep.py): 74 of 78 slots sighted (YOLOv8n 74), 0 false at rest, 3 during slots (YOLOv8n 9); K 1350 pooled, 84% within 25%. The still runs alone chose 0.6, 0.6, 0.7, which failed on the moving runs (7 false at rest at dusk), so the grid was raised after seeing that. Not yet tested on fresh runs; live, it also boxed the player's own arms and raised rifle (2026-11-27).</summary>
+        public static readonly SightSetup DFineS = new("D-FINE-S", 0.75f, 0.65f, 0.8f, 1350);
     }
 
     /// <summary>

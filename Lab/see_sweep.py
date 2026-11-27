@@ -6,8 +6,8 @@ F = "L:/AssistZLabWork/frames"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUF, YARD = sys.argv[1], sys.argv[2]
 CONDS = [(c.split("=")[0], c.split("=")[1].split(",")) for c in sys.argv[3:]]
-BARS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.6]
-STRONG = [0.6, 0.7]
+BARS = [float(x) for x in os.environ.get("SWEEP_BARS", "0.3,0.35,0.4,0.45,0.5,0.6").split(",")]
+STRONG = [float(x) for x in os.environ.get("SWEEP_STRONG", "0.6,0.7").split(",")]
 
 
 def score(suffix, runs, env):

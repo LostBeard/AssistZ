@@ -51,7 +51,9 @@
     /// <summary>List every named sound, not only what the radar draws (<c>?all=1</c>, for the lab).</summary>
     [Parameter] public bool ListAll { get; set; }
 
-    static readonly TimeSpan Life = TimeSpan.FromSeconds(5);
+    /// <summary>How long a mark stays. It fades only to <see cref="LeastAlpha"/>, so it stays readable until it goes: at 5 s fading to nothing, a far gunshot was hard to see live (2026-11-27).</summary>
+    static readonly TimeSpan Life = TimeSpan.FromSeconds(8);
+    const double LeastAlpha = 0.45;
     const double RingRadius = 50;
 
     /// <summary>Where a sound with no measured distance sits: just outside the outer ring.</summary>
@@ -100,7 +102,7 @@
         foreach (var e in Session.Events)
         {
             double age = (now - e.Time).TotalSeconds;
-            if (age < Life.TotalSeconds && SoundMarks.Listed(e.Label, ListAll)) yield return (e, 1 - age / Life.TotalSeconds);
+            if (age < Life.TotalSeconds && SoundMarks.Listed(e.Label, ListAll)) yield return (e, LeastAlpha + (1 - LeastAlpha) * (1 - age / Life.TotalSeconds));
         }
     }
 

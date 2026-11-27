@@ -196,14 +196,15 @@ select { padding: 0 4px; background: var(--surface); }
     padding: 8px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: rgba(15, 17, 21, 0.62);
+    /* Opaque enough that a mark reads over a bright sky or grass: the first live test (2026-11-27) showed a far gunshot as barely visible. */
+    background: rgba(12, 14, 18, 0.86);
     backdrop-filter: blur(6px);
 }
 
 .hud-radar { display: block; width: 100%; }
 
-.hud-ring { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 0.8; }
-.hud-ring-inner { stroke: rgba(255, 255, 255, 0.06); }
+.hud-ring { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 0.8; }
+.hud-ring-inner { stroke: rgba(255, 255, 255, 0.12); }
 .hud-north { stroke: var(--accent); stroke-width: 1.2; stroke-linecap: round; }
 .hud-self { fill: var(--text); }
 /* A sound with no measured distance: a tick from the outer ring out to its icon. */
@@ -213,14 +214,14 @@ select { padding: 0 4px; background: var(--surface); }
 .lvl-medium { color: #ff9f2e; }
 .lvl-low { color: #ffd54a; }
 .lvl-info { color: #a9bccf; }
-.hud-disc { fill: rgba(8, 10, 14, 0.82); stroke: currentColor; stroke-width: 1.2; }
+.hud-disc { fill: rgba(8, 10, 14, 0.9); stroke: currentColor; stroke-width: 1.6; }
 .hud-unmeasured .hud-disc { stroke-dasharray: 2 2; }
 .hud-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .hud-fill { fill: currentColor; stroke: none; }
 .hud-ghost-mark .hud-disc { fill: none; stroke-dasharray: 1 2; }
 .hud-ghost-mark .hud-fill { fill: none; stroke: currentColor; stroke-width: 0.8; }
 .hud-ghost-mark .hud-line { stroke-width: 0.8; }
-.hud-scale { fill: rgba(255, 255, 255, 0.28); font-size: 4px; }
+.hud-scale { fill: rgba(255, 255, 255, 0.4); font-size: 4px; }
 .hud-needle { stroke: var(--accent); stroke-width: 1; stroke-linecap: round; }
 
 .hud-events {
