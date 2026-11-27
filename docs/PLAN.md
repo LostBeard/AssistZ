@@ -17,9 +17,9 @@ Where the noise comes from, read from the code and the sound bank table further 
 - **Wrongly labelled:** the shipped probe on the game's whole sound bank, clean samples at -6 dB: 13% of non-gun sounds called gunfire, footsteps 39% and player voices 46% called agroed infected, water 56% and doors 41% called gas strike. These are the "measured" classes, so they reach the radar.
 
 ### The order now
-1. **Quiet, honest radar, no new ML.** No arc for an unnamed sound. Weather never on the radar. A sound with no measured distance is not drawn on a ring that means a distance: it shows as a direction tick outside the rings. Unit tests for each.
-2. **Libraries:** SpawnDev.ILGPU.ML 5.8.35, SpawnDev.ILGPU 5.4.54, SpawnJS 3.0.12, SpawnJS.Blazor 3.0.8 (all on nuget.org). Check: CLAP same on a replay (`Lab/clap_same.py`), app builds and runs live.
-3. **Audio, the one idea worth its cost: the open-set probe as a veto, not a replacement.** The open-set candidate (`open_all`, lab weight 3) cut false gunfire on unseen kinds of sound from 12.9% to under 1%, but lost rain-covered gunfire (92 to 64 of 103), which fell to "no name", not to another class. So: keep the shipped probe's call, and drop it only when the open-set probe confidently names something else (footsteps, water, door, animal, voice). Rain-covered gunfire gets no name from the open-set probe, so nothing vetoes it. Fully testable offline on embeddings already on disk (bank clips out of fold, the lab replays). Limits written below before any number is read.
+1. **Done (19d29e5).** **Quiet, honest radar, no new ML.** No arc for an unnamed sound. Weather never on the radar. A sound with no measured distance is not drawn on a ring that means a distance: it shows as a direction tick outside the rings. Unit tests for each.
+2. **Done (19d29e5).** **Libraries:** SpawnDev.ILGPU.ML 5.8.35, SpawnDev.ILGPU 5.4.54, SpawnJS 3.0.12, SpawnJS.Blazor 3.0.8 (all on nuget.org). Check: CLAP same on a replay (`Lab/clap_same.py`), app builds and runs live.
+3. **Built, see the result below.** **Audio, the one idea worth its cost: the open-set probe as a veto, not a replacement.** The open-set candidate (`open_all`, lab weight 3) cut false gunfire on unseen kinds of sound from 12.9% to under 1%, but lost rain-covered gunfire (92 to 64 of 103), which fell to "no name", not to another class. So: keep the shipped probe's call, and drop it only when the open-set probe confidently names something else (footsteps, water, door, animal, voice). Rain-covered gunfire gets no name from the open-set probe, so nothing vetoes it. Fully testable offline on embeddings already on disk (bank clips out of fold, the lab replays). Limits written below before any number is read.
 4. **Video, the main line from here:**
    a. D-FINE-S through `DetrDetectionPipeline` (ML 5.8.7 on, Tuvok fixed the shape bugs) in place of YOLOv8n in `SightPass`. Speed on the RX 590 with capture, then setup 4's limits on fresh runs, still and moving, with its bar and K written first. Then a calm infected reaches the radar.
    b. Video checks audio: the picture says whether the player is moving, swimming (sea surface fills the lower frame) or firing (kick and flash). A sound named infected, footsteps or gunfire while the player is plainly making that sound becomes "you".
@@ -38,6 +38,21 @@ Then read once, against the shipped probe on the same clips:
 - Real game mixes never in the open-set fit: gunfire in rain storm, dry storm and rain each lose no more than 2 shots against the shipped probe (92/103, 116/118, 126/127); agroed infected in the attack runs no more than 3 points under shipped.
 - ESC-50: false gunfire and false gas strike each at most 2%.
 These folders and runs have been read before (the test kinds found the label bug), so they choose; they do not prove. The test that counts is fresh: a driven run doing what players do (swim, walk on each surface, break sticks, open doors, eat, reload), false names per minute against the shipped probe, then TJ plays.
+
+**Result (2026-11-27): in the app, on by default (`?veto=0` to compare); two limits failed.** `Lab/veto_cv.py` chose `v` = 0.3. Read once, against the shipped probe on the same clips, -6 and -24 dB:
+| | Shipped | With the veto | Limit |
+|---|---|---|---|
+| False gunfire, held-out kinds | 12.6%, 5.5% | 1.8%, 0.7% | 2: pass |
+| False agroed infected | 27.1%, 4.1% | 2.1%, 0.7% | 5: pass |
+| False gas strike | 15.5%, 7.4% | **4.0%, 2.1%** | 2: **fail** |
+| Unseen guns' shots called gunfire | 86.3%, 67.9% | 84.1%, 67.9% | within 3: pass |
+| ESC-50 false gunfire | 10.5%, 6.1% | **6.9%, 5.0%** | 2: **fail** (clapping, fireworks, footsteps) |
+| ESC-50 false gas strike | 26.2%, 7.6% | **11.8%, 4.3%** | 2: **fail** |
+| Real mixes, gunfire: rain storm, dry storm, rain | 92, 116, 126 | 92, 116, 125 | lose at most 2: pass |
+| Real mixes, agroed in attack runs | 378, 208, 284, 205 | 378, 207, 284, 205 | 3 points: pass |
+- **v1 first, rejected:** with weather and ambience allowed to veto, the replays lost 3 rain shots and 15 rain agroed infected, all vetoed by "weather" or "ambience": rain covers a real sound and the open-set probe hears rain. Those are backgrounds, not sources, so v2 lets only sources veto. Chosen after reading those replays, so for v2 they are spent too.
+- App = offline: 609 of 609 events on three replays (`Lab/veto_same.py`), and `?veto=0` gives the shipped replay's names on all 609.
+- Gas strike stays the weak spot: what the veto lets through there, the open-set probe calls thunder, explosion or other. Rare classes need the open-set probe's agreement, not just no veto: next for gas and heli crash, with its own limits.
 
 ## Public, 2026-11-06 (TJ's call)
 

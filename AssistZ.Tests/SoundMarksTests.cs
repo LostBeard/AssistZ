@@ -252,6 +252,37 @@ namespace AssistZ.Tests
             Assert.False(SoundMarks.Listed(null, true));
         }
 
+        static readonly string[] Open = { "other", "gunfire", "footsteps", "weather", "infected_voice", "ambience" };
+
+        [Fact]
+        public void Veto_ComesOnlyFromASourceOfNoThreatAboveTheBar()
+        {
+            Assert.Equal("footsteps", OpenSetVeto.VetoingClass(Open, new[] { 0.1f, 0.1f, 0.6f, 0.1f, 0.05f, 0.05f }));
+            Assert.Equal("footsteps", OpenSetVeto.VetoingClass(Open, new[] { 0.25f, 0.2f, 0.3f, 0.1f, 0.1f, 0.05f }));    // at the bar
+            Assert.Null(OpenSetVeto.VetoingClass(Open, new[] { 0.3f, 0.2f, 0.29f, 0.1f, 0.1f, 0.01f }));                 // top is "other"
+            Assert.Null(OpenSetVeto.VetoingClass(Open, new[] { 0.1f, 0.2f, 0.29f, 0.2f, 0.2f, 0.01f }));                  // under the bar
+            Assert.Null(OpenSetVeto.VetoingClass(Open, new[] { 0.1f, 0.2f, 0.1f, 0.6f, 0f, 0f }));                       // weather is a background: real shots in rain came out weather
+            Assert.Null(OpenSetVeto.VetoingClass(Open, new[] { 0.1f, 0.2f, 0.1f, 0f, 0f, 0.6f }));                       // so is ambience
+            Assert.Null(OpenSetVeto.VetoingClass(Open, new[] { 0.1f, 0.7f, 0.1f, 0.1f, 0f, 0f }));                       // the open-set probe agrees: gunfire
+        }
+
+        [Fact]
+        public void Veto_TakesAwayOnlyRadarNames()
+        {
+            Assert.Equal(OpenSetVeto.Unnamed, OpenSetVeto.Apply("gunshot", "footsteps"));
+            Assert.Equal(OpenSetVeto.Unnamed, OpenSetVeto.Apply("automatic fire", "door"));
+            Assert.Equal(OpenSetVeto.Unnamed, OpenSetVeto.Apply("gas strike", "water"));
+            Assert.Equal(OpenSetVeto.Unnamed, OpenSetVeto.Apply("heli crash", "vehicle"));
+            Assert.Equal(OpenSetVeto.Unnamed, OpenSetVeto.Apply("infected attack", "voice"));
+            Assert.Equal("infected attack", OpenSetVeto.Apply("infected attack", "infected_voice"));   // an infected's voice is still an infected
+            Assert.Equal("thunder", OpenSetVeto.Apply("thunder", "footsteps"));
+            Assert.Equal("own move", OpenSetVeto.Apply("own move", "footsteps"));
+            Assert.Equal("gunshot", OpenSetVeto.Apply("gunshot", null));
+            Assert.Null(OpenSetVeto.Apply(null, "footsteps"));
+            Assert.Equal(RadarSpot.None, SoundMarks.Spot(OpenSetVeto.Unnamed, null));
+            Assert.False(SoundMarks.Listed(OpenSetVeto.Unnamed, false));
+        }
+
         [Fact]
         public void OnlyTestedNames_ClaimToBeMeasured()
         {

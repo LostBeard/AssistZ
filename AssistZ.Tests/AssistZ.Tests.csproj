@@ -22,6 +22,7 @@
     <Compile Include="..\AssistZ\Audio\AudioGapMeter.cs" Link="Under test\AudioGapMeter.cs" />
     <Compile Include="..\AssistZ\Audio\SoundMarks.cs" Link="Under test\SoundMarks.cs" />
     <Compile Include="..\AssistZ\Audio\GunProbe.cs" Link="Under test\GunProbe.cs" />
+    <Compile Include="..\AssistZ\Audio\OpenSetVeto.cs" Link="Under test\OpenSetVeto.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

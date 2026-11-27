@@ -127,6 +127,14 @@ namespace AssistZ.Audio
 
         const string DistanceProbePath = "models/distance-probe.json";
 
+        /// <summary>The open-set probe, used only as a veto (<see cref="OpenSetVeto"/>; on by default, <c>?veto=0</c> to compare).</summary>
+        public bool UseVeto { get; set; } = true;
+        ClapProbe? _openProbe;
+        const string OpenProbePath = "models/open-probe.json";
+
+        /// <summary>The last classified clip's vetoing class (<see cref="OpenSetVeto.VetoingClass"/>), or null. The session applies it to the sound's final name, after the burst vote.</summary>
+        public string? LastVetoingClass { get; private set; }
+
         /// <summary>The last classified clip's estimated distance in metres; null without the probe. Measured on gunfire only: <see cref="DistanceProbe"/>.</summary>
         public double? EstimateDistanceMeters() => _distance != null && LastEmbedding is float[] e ? _distance.Estimate(e) : null;
 
@@ -163,6 +171,12 @@ namespace AssistZ.Audio
                     var gun = GunProbe.FromJson(await _http.GetStringAsync(GunProbePath));
                     _gun = gun.Checkpoint == Repo ? gun : null;
                     Console.WriteLine($"[AssistZ] gun probe {(_gun != null ? "on" : "off: fitted on " + gun.Checkpoint)}");
+                    if (UseVeto)
+                    {
+                        var open = ClapProbe.FromJson(await _http.GetStringAsync(OpenProbePath));
+                        _openProbe = open.Checkpoint == Repo ? open : null;
+                    }
+                    Console.WriteLine($"[AssistZ] veto {(_openProbe != null ? "on" : "off")}");
                 }
                 // Embeds every label once (one text-tower run each), so the first sound is not slowed by 16 of them.
                 await _clap.ClassifyAsync(new float[ClipSamples], _prompts);
@@ -212,6 +226,7 @@ namespace AssistZ.Audio
             var result = await _clap.ClassifyWithEmbeddingAsync(_clip.View, ClipSamples, _prompts);
             var scores = result.Scores;
             LastEmbedding = result.Embedding;
+            LastVetoingClass = _openProbe != null ? OpenSetVeto.VetoingClass(_openProbe.Classes, _openProbe.Predict(result.Embedding)) : null;
             LastMs = sw.Elapsed.TotalMilliseconds;
             Classified++;
             int best = 0;

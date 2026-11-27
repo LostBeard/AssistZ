@@ -155,6 +155,7 @@
     [SupplyParameterFromQuery(Name = "skip")] public int? Skip { get; set; }
     [SupplyParameterFromQuery(Name = "see")] public int? See { get; set; }
     [SupplyParameterFromQuery(Name = "all")] public int? All { get; set; }
+    [SupplyParameterFromQuery(Name = "veto")] public int? Veto { get; set; }
 
     SoundLabeler Labeler => Session.Labeler;
 
@@ -175,6 +176,7 @@
         Labeler.UseAudioCapture = Capture == 1;
         Labeler.NormalizePeakDb = Norm;
         Labeler.UseProbe = Probe != 0;
+        Labeler.UseVeto = Veto != 0;
         if (Clap == "larger" && Labeler.State == LabelerState.Off) Labeler.Repo = SpawnDev.ILGPU.ML.Pipelines.ClapAudioClassifier.LargerGeneralRepo;
         Session.Changed += OnChanged;
         Overlay.Changed += OnChanged;

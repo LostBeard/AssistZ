@@ -26,6 +26,8 @@ namespace AssistZ.Audio
         public string? ClapLabel { get; init; }
         /// <summary>Confidence in <see cref="Label"/>: the probe's for gunfire, otherwise CLAP's softmax over the label set.</summary>
         public float LabelProbability { get; init; }
+        /// <summary>The open-set probe's class that vetoes a radar name for this sound (<see cref="OpenSetVeto"/>); null when it does not.</summary>
+        public string? VetoingClass { get; init; }
     }
 
     /// <summary>

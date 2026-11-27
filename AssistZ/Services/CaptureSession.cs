@@ -568,7 +568,8 @@ namespace AssistZ.Services
                 // Now it has a name, gunfire takes its own direction curve; the radar draws from this event.
                 double? distance = SoundLabeler.IsGunfire(word) ? Labeler.EstimateDistanceMeters() : null;
                 var gun = SoundLabeler.IsGunfire(word) ? Labeler.CallGun() : null;
-                if (i >= 0) Events[i] = ev with { Label = label, ClapLabel = clap, LabelProbability = p, CalibratedAzimuth = SoundLabeler.IsGunfire(word) ? Profile.CalibrateGunfire(ev.AzimuthDegrees) : ev.CalibratedAzimuth, DistanceMeters = distance, GunName = gun?.Name, GunFamily = gun?.Family };
+                string? veto = Labeler.LastVetoingClass;
+                if (i >= 0) Events[i] = ev with { Label = label, ClapLabel = clap, LabelProbability = p, CalibratedAzimuth = SoundLabeler.IsGunfire(word) ? Profile.CalibrateGunfire(ev.AzimuthDegrees) : ev.CalibratedAzimuth, DistanceMeters = distance, GunName = gun?.Name, GunFamily = gun?.Family, VetoingClass = veto };
                 // One word per burst: earlier events take it too, on the HUD and in the log.
                 string? burstWord = _burstVote?.Add(ev.EndSample, label, rate);
                 if (burstWord != null)
@@ -586,7 +587,18 @@ namespace AssistZ.Services
                     }
                     if (Labeler.IsWorldEvent(label) || (gunfireYields && label is "gunshot" or "automatic fire")) label = burstWord;
                 }
-                Console.WriteLine($"[AssistZ] label utc={DateTime.UtcNow:HH:mm:ss.fff} end={ev.EndSample} label={label} raw={rawLabel} clap={clap} p={p:0.000} ms={Labeler.LastMs:0.0} az={ev.AzimuthDegrees:0.0} level={ev.LevelDb:0.0}{(distance is double m ? $" dist={m.ToString("0.000", CultureInfo.InvariantCulture)}" : "")}{(gun is GunCall g ? $" gun={g.Name ?? "-"} family={g.Family ?? "-"}" : "")}");
+                // The open-set veto, on the final names: the burst vote counts the names as the probe gave them, as Lab/veto_cv.py did.
+                for (int k = Events.Count - 1; k >= 0 && k >= Events.Count - 64; k--)
+                {
+                    var e = Events[k];
+                    if (e.VetoingClass != null && OpenSetVeto.Vetoes(e.Label, e.VetoingClass))
+                    {
+                        Events[k] = e with { Label = OpenSetVeto.Unnamed, DistanceMeters = null, GunName = null, GunFamily = null };
+                        if (e.EndSample != ev.EndSample) Console.WriteLine($"[AssistZ] relabel end={e.EndSample} label={OpenSetVeto.Unnamed}");
+                    }
+                }
+                label = OpenSetVeto.Apply(label, veto)!;
+                Console.WriteLine($"[AssistZ] label utc={DateTime.UtcNow:HH:mm:ss.fff} end={ev.EndSample} label={label} raw={rawLabel} clap={clap} veto={veto ?? "-"} p={p:0.000} ms={Labeler.LastMs:0.0} az={ev.AzimuthDegrees:0.0} level={ev.LevelDb:0.0}{(distance is double m ? $" dist={m.ToString("0.000", CultureInfo.InvariantCulture)}" : "")}{(gun is GunCall g ? $" gun={g.Name ?? "-"} family={g.Family ?? "-"}" : "")}");
                 if (MemLog) LogMemory();
                 if (LabLogging)
                 {
