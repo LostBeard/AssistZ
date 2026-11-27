@@ -31,12 +31,14 @@ async def main():
             elif m.get("method") == "Runtime.consoleAPICalled":
                 text = " ".join(str(a.get("value", a.get("description", ""))) for a in m["params"]["args"])
                 if text.startswith("[AssistZ] yolo file="):
-                    parts = text[len("[AssistZ] yolo "):].split(" ")
-                    p = dict(x.split("=", 1) for x in parts)
+                    # found= is last and its labels may hold spaces ("traffic light", DetrDetectionPipeline's COCO names): split it off first. A split on every space killed this reader silently and the run waited forever (2026-11-27).
+                    head, _, rest = text[len("[AssistZ] yolo "):].partition(" found=")
+                    p = dict(x.split("=", 1) for x in head.split(" "))
+                    p["found"] = rest
                     found = []
                     for item in filter(None, p.get("found", "").split(";")):
-                        a = item.split(":")
-                        found.append(dict(label=a[0], conf=float(a[1]), x=float(a[2]), y=float(a[3]), w=float(a[4]), h=float(a[5])))
+                        a = item.rsplit(":", 5)
+                        found.append(dict(label=a[0].replace(" ", "_"), conf=float(a[1]), x=float(a[2]), y=float(a[3]), w=float(a[4]), h=float(a[5])))
                     out.append(dict(file=p["file"], kind=p["kind"], ms=float(p["ms"]), found=found, stages=p.get("stages")))
                     if len(out) % 200 == 0:
                         print(len(out), "results", flush=True)
@@ -48,7 +50,15 @@ async def main():
             elif m.get("method") == "Runtime.exceptionThrown":
                 print("EXCEPTION", json.dumps(m["params"]["exceptionDetails"])[:300], flush=True)
 
-    task = asyncio.create_task(reader())
+    async def guarded():
+        try:
+            await reader()
+        except Exception as ex:
+            print("READER FAILED", repr(ex), flush=True)
+            done[0] = True
+            raise
+
+    task = asyncio.create_task(guarded())
 
     async def call(method, **params):
         nonlocal n
