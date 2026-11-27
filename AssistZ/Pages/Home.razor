@@ -189,7 +189,7 @@
 
     async Task ShareAsync()
     {
-        if (See == 1 && Session.Sight == null) Session.Sight = new AssistZ.Video.SightPass(JS, Http, await Gpu.GetAcceleratorAsync());
+        if (See is 1 or 2 && Session.Sight == null) Session.Sight = new AssistZ.Video.SightPass(JS, Http, await Gpu.GetAcceleratorAsync(), yardstick: See == 2);
         await Session.StartDisplayAsync(PreviewCanvasId);
     }
 

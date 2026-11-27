@@ -6,25 +6,39 @@ namespace AssistZ.Video
     /// <summary>A person the rules believe in: where, how far, how sure.</summary>
     public readonly record struct Sighting(float X, float Y, float W, float H, float Confidence, double BearingDegrees, double Meters);
 
+    /// <summary>A detector's own numbers: its confidences and box heights differ, so each gets bars and a distance constant chosen on the lab's runs (docs/PLAN.md).</summary>
+    /// <param name="FullBar">Least confidence for a box from the whole frame.</param>
+    /// <param name="TileBar">Least confidence for a box from a tile.</param>
+    /// <param name="StrongConfidence">A track counts once one of its boxes reached this.</param>
+    /// <param name="MetersConstant">Distance is this over the box's height in a 1600 wide picture.</param>
+    public sealed record SightSetup(string Name, float FullBar, float TileBar, float StrongConfidence, double MetersConstant)
+    {
+        /// <summary>Setup 4, YOLOv8n: passed every written limit, still and moving, but speed live. The lab's yardstick only: its weights are AGPL and do not ship.</summary>
+        public static readonly SightSetup Yolo4 = new("YOLOv8n setup 4", 0.25f, 0.35f, 0.6f, 1268);
+        /// <summary>D-FINE-S (Apache-2.0), chosen by the rule written before its scores, on the still runs see18 to see27: 38 of 39 slots, 0 false sightings, further than YOLOv8n at 50-70 m. K fits 1279 there; fixed after the moving runs. Not yet tested on fresh runs.</summary>
+        public static readonly SightSetup DFineS = new("D-FINE-S", 0.6f, 0.6f, 0.7f, 1280);
+    }
+
     /// <summary>
-    /// Setup 4 in docs/PLAN.md, as measured on YOLOv8n in the lab. A new detector needs its own bars and <see cref="MetersConstant"/>: its confidences and box heights differ.
+    /// The rules every detector shares: tiles, view geometry, the inventory. Bars and the distance constant are each detector's own (<see cref="SightSetup"/>).
     /// </summary>
     public static class SightRules
     {
-        public const float FullBar = 0.25f, TileBar = 0.35f;
         /// <summary>The tiles' top in a 1600 wide picture: a box on that edge was cut there, and is scenery far more often than a person.</summary>
         public const float TileTop = 120f;
-        /// <summary>Distance is this over the box's height. Fixed from the first look: 75 to 94% within 25% on fresh runs.</summary>
-        public const double MetersConstant = 1268;
         /// <summary>Focal length in px at 1600 wide: 8.8 px per degree at the centre at 960 wide. The picture is a flat projection, 87 degrees across.</summary>
         public const double FocalPixels = 840.34;
 
-        public static bool Keep(SightBox b) =>
-            b.Kind == "full" ? b.Confidence >= FullBar : b.Confidence >= TileBar && Math.Abs(b.Y - TileTop) >= 2;
+        public static bool Keep(SightBox b) => Keep(b, SightSetup.Yolo4);
+
+        public static bool Keep(SightBox b, SightSetup setup) =>
+            b.Kind == "full" ? b.Confidence >= setup.FullBar : b.Confidence >= setup.TileBar && Math.Abs(b.Y - TileTop) >= 2;
 
         public static double BearingOf(float centreX) => Math.Atan((centreX - 800) / FocalPixels) * 180 / Math.PI;
 
-        public static double MetersOf(float height) => MetersConstant / Math.Max(height, 1);
+        public static double MetersOf(float height) => MetersOf(height, SightSetup.Yolo4);
+
+        public static double MetersOf(float height, SightSetup setup) => setup.MetersConstant / Math.Max(height, 1);
 
         // Either side of the VICINITY, EQUIPMENT and HANDS headers' text, in a 400 x 225 copy of the picture. Numbers, not game art. Tested at the default interface scale, 16:9.
         static readonly (int X0, int X1, int Y0, int Y1)[] Strips = { (26, 56, 17, 24), (98, 128, 17, 24), (272, 302, 17, 24), (344, 374, 17, 24), (149, 179, 152, 159), (218, 248, 152, 159) };
@@ -64,11 +78,16 @@ namespace AssistZ.Video
     public sealed class SightTracker
     {
         public const double GapSeconds = 5;
-        public const float LinkPixels = 60, MovePixels = 10, StrongConfidence = 0.6f;
+        public const float LinkPixels = 60, MovePixels = 10;
 
         sealed class Track { public float StartX, StartY, X, Y, Best; public double Last; public bool Moved; }
 
         readonly List<Track> _tracks = new();
+        readonly SightSetup _setup;
+
+        public SightTracker() : this(SightSetup.Yolo4) { }
+
+        public SightTracker(SightSetup setup) => _setup = setup;
 
         /// <summary>Takes one picture's boxes; returns those that count as sightings now.</summary>
         public List<Sighting> Update(double seconds, IEnumerable<SightBox> boxes)
@@ -77,7 +96,7 @@ namespace AssistZ.Video
             _tracks.RemoveAll(t => seconds - t.Last > GapSeconds);
             foreach (var b in boxes)
             {
-                if (!SightRules.Keep(b)) continue;
+                if (!SightRules.Keep(b, _setup)) continue;
                 float cx = b.X + b.W / 2, foot = b.Y + b.H;
                 var t = _tracks.Find(k => Math.Abs(k.X - cx) <= LinkPixels && Math.Abs(k.Y - foot) <= LinkPixels);
                 if (t == null)
@@ -91,8 +110,8 @@ namespace AssistZ.Video
                 t.Best = Math.Max(t.Best, b.Confidence);
                 float dx = cx - t.StartX, dy = foot - t.StartY;
                 if (dx * dx + dy * dy >= MovePixels * MovePixels) t.Moved = true;
-                if (t.Moved && t.Best >= StrongConfidence)
-                    seen.Add(new Sighting(b.X, b.Y, b.W, b.H, b.Confidence, SightRules.BearingOf(cx), SightRules.MetersOf(b.H)));
+                if (t.Moved && t.Best >= _setup.StrongConfidence)
+                    seen.Add(new Sighting(b.X, b.Y, b.W, b.H, b.Confidence, SightRules.BearingOf(cx), SightRules.MetersOf(b.H, _setup)));
             }
             return seen;
         }

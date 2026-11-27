@@ -1,16 +1,18 @@
 using System.Diagnostics;
 using System.Globalization;
+using global::ILGPU;
 using global::ILGPU.Runtime;
 using SpawnDev.ILGPU.ML;
 using SpawnDev.ILGPU.ML.Hub;
 using SpawnDev.ILGPU.ML.Pipelines;
+using SpawnDev.ILGPU.ML.Preprocessing;
 using SpawnDev.SpawnJS;
 using SpawnDev.SpawnJS.JSObjects;
 
 namespace AssistZ.Video
 {
     /// <summary>
-    /// Lab only (?see=1): runs the video detector on live frames beside the sound work, logs what it finds and how long it takes, and shows nothing. For measuring whether it fits. YOLOv8n is a stand-in here, and its weights must not ship in the app (docs/PLAN.md): D-FINE-S replaces it once it runs on the library.
+    /// Lab only (?see=1): runs the video detector on live frames beside the sound work, logs what it finds and how long it takes, and shows nothing until it passes its test (docs/PLAN.md). D-FINE-S (Apache-2.0) through DetrDetectionPipeline; ?see=2 runs YOLOv8n with setup 4 instead, as the lab's yardstick only, since its weights are AGPL and must not ship.
     /// </summary>
     public sealed class SightPass : IDisposable
     {
@@ -22,10 +24,14 @@ namespace AssistZ.Video
         readonly SpawnJSRuntime _js;
         readonly HttpClient _http;
         readonly Accelerator _accelerator;
-        readonly SightTracker _tracker = new();
+        readonly SightTracker _tracker;
+        readonly bool _yardstick;
+        public SightSetup Setup { get; }
         readonly Stopwatch _clock = Stopwatch.StartNew();
         InferenceSession? _session;
         ObjectDetectionPipeline? _yolo;
+        DetrDetectionPipeline? _detr;
+        const string DetrRepo = "onnx-community/dfine_s_coco-ONNX", DetrFile = "onnx/model.onnx";
         OffscreenCanvas? _canvas, _small;
         CanvasRenderingContext2D? _context, _smallContext;
         int _width, _height;
@@ -33,21 +39,42 @@ namespace AssistZ.Video
         long _lastStart = -MinimumIntervalMs;
         bool _busy;
 
-        public SightPass(SpawnJSRuntime js, HttpClient http, Accelerator accelerator)
+        /// <param name="yardstick">YOLOv8n and setup 4 in place of D-FINE-S: the lab's comparison, never for shipping.</param>
+        public SightPass(SpawnJSRuntime js, HttpClient http, Accelerator accelerator, bool yardstick = false)
         {
             _js = js;
             _http = http;
             _accelerator = accelerator;
+            _yardstick = yardstick;
+            Setup = yardstick ? SightSetup.Yolo4 : SightSetup.DFineS;
+            _tracker = new SightTracker(Setup);
         }
 
-        public bool Loaded => _yolo != null;
+        public bool Loaded => _yolo != null || _detr != null;
+        string CaptureStatus => (_detr?.CaptureStatus ?? _yolo?.CaptureStatus ?? "none").Replace(' ', '_');
         public long Passes { get; private set; }
 
         public async Task LoadAsync()
         {
-            if (_yolo != null) return;
+            if (Loaded) return;
             var clock = Stopwatch.StartNew();
             using var source = new HubModelSource(_js, _http);
+            if (!_yardstick)
+            {
+                await using var detrStream = await source.OpenAsync(DetrRepo, DetrFile);
+                _session = await InferenceSession.CreateFromStreamAsync(_accelerator, detrStream, inputShapes: new Dictionary<string, int[]> { ["pixel_values"] = new[] { 1, 3, TileSide, TileSide } });
+                _detr = new DetrDetectionPipeline(_session, _accelerator, TileSide) { EnableGraphCapture = true };
+                // As below: record the plan on a blank picture before the live loops start.
+                var empty = new int[TileSide * TileSide];
+                int warm = 0;
+                while (warm < 8 && !_detr.CaptureStatus.StartsWith("live"))
+                {
+                    await _detr.DetectAsync(empty, TileSide, TileSide);
+                    warm++;
+                }
+                Console.WriteLine($"[AssistZ] sight loaded model=dfine_s ms={clock.ElapsedMilliseconds} warm={warm} capture={CaptureStatus}");
+                return;
+            }
             await using var stream = await source.OpenAsync(ModelHub.KnownModels.YOLOv8n, "yolov8n-onnx-web/yolov8n.onnx");
             _session = await InferenceSession.CreateFromStreamAsync(_accelerator, stream);
             _yolo = new ObjectDetectionPipeline(_session, _accelerator) { EnableGraphCapture = true };
@@ -59,11 +86,11 @@ namespace AssistZ.Video
                 await _yolo.DetectAsync(blank, 640, 640);
                 runs++;
             }
-            Console.WriteLine($"[AssistZ] sight loaded ms={clock.ElapsedMilliseconds} warm={runs} capture={_yolo.CaptureStatus.Replace(' ', '_')}");
+            Console.WriteLine($"[AssistZ] sight loaded model=yolov8n ms={clock.ElapsedMilliseconds} warm={runs} capture={CaptureStatus}");
         }
 
         /// <summary>Time for another pass? At most one at a time, and no more than 2 a second.</summary>
-        public bool Due => _yolo != null && !_busy && _clock.ElapsedMilliseconds - _lastStart >= MinimumIntervalMs;
+        public bool Due => Loaded && !_busy && _clock.ElapsedMilliseconds - _lastStart >= MinimumIntervalMs;
 
         /// <summary>Copies the frame, which the caller closes, then runs the pass in the background.</summary>
         public Task StartAsync(VideoFrame frame)
@@ -121,16 +148,29 @@ namespace AssistZ.Video
                 if (!inventory)
                 {
                     float scale = 1600f / _width;
-                    await DetectAsync("full", 0, 0, _width, _height, scale, boxes);
                     int side = (int)(TileSide / scale), top = (int)(SightRules.TileTop / scale);
-                    for (int t = 0; t < TileLefts.Length; t++)
-                        await DetectAsync($"tile{t}", (int)(TileLefts[t] / scale), top, side, Math.Min(side, _height - top), scale, boxes);
+                    if (_detr != null)
+                    {
+                        // One copy of the picture to the GPU; the whole frame and the tiles are regions of it.
+                        using var image = _context!.GetImageData(0, 0, _width, _height);
+                        using var data = image.Data;
+                        using var rgba = RgbaUpload.FromTypedArray(_accelerator, data, _width, _height);
+                        await DetectDetrAsync(rgba.View, "full", null, scale, boxes);
+                        for (int t = 0; t < TileLefts.Length; t++)
+                            await DetectDetrAsync(rgba.View, $"tile{t}", ((int)(TileLefts[t] / scale), top, side, Math.Min(side, _height - top)), scale, boxes);
+                    }
+                    else
+                    {
+                        await DetectAsync("full", 0, 0, _width, _height, scale, boxes);
+                        for (int t = 0; t < TileLefts.Length; t++)
+                            await DetectAsync($"tile{t}", (int)(TileLefts[t] / scale), top, side, Math.Min(side, _height - top), scale, boxes);
+                    }
                 }
                 var seen = _tracker.Update(_clock.Elapsed.TotalSeconds, boxes);
                 Passes++;
                 var culture = CultureInfo.InvariantCulture;
                 string list = string.Join(";", seen.Select(s => string.Create(culture, $"{s.BearingDegrees:0.0}:{s.Meters:0}:{s.Confidence:0.00}")));
-                Console.WriteLine(string.Create(culture, $"[AssistZ] sight utc={DateTime.UtcNow:HH:mm:ss.fff} frame={_width}x{_height} share={_share} since={sinceLast} ms={total.Elapsed.TotalMilliseconds:0.0} gate={gateMs:0.0} inventory={(inventory ? 1 : 0)} boxes={boxes.Count} seen={list} capture={_yolo!.CaptureStatus.Replace(' ', '_')}"));
+                Console.WriteLine(string.Create(culture, $"[AssistZ] sight utc={DateTime.UtcNow:HH:mm:ss.fff} frame={_width}x{_height} share={_share} since={sinceLast} ms={total.Elapsed.TotalMilliseconds:0.0} gate={gateMs:0.0} inventory={(inventory ? 1 : 0)} boxes={boxes.Count} seen={list} capture={CaptureStatus}"));
             }
             catch (Exception ex)
             {
@@ -152,8 +192,17 @@ namespace AssistZ.Video
                     boxes.Add(new SightBox(kind, (o.X + x) * scale, (o.Y + y) * scale, o.Width * scale, o.Height * scale, o.Confidence));
         }
 
+        async Task DetectDetrAsync(ArrayView1D<int, Stride1D.Dense> rgba, string kind, (int X, int Y, int Width, int Height)? region, float scale, List<SightBox> boxes)
+        {
+            var result = await _detr!.DetectAsync(rgba, _width, _height, threshold: 0.1f, region: region);
+            foreach (var o in result.Objects)
+                if (o.Label == "person")
+                    boxes.Add(new SightBox(kind, o.X * scale, o.Y * scale, o.Width * scale, o.Height * scale, o.Confidence));
+        }
+
         public void Dispose()
         {
+            _detr?.Dispose();
             _smallContext?.Dispose();
             _small?.Dispose();
             _context?.Dispose();
