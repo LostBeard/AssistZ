@@ -32,6 +32,8 @@
 	static const int AZ_LAB_HOUR = AZ_LAB_HOUR_VALUE;
 	// Mode 34, -Screens: a map to open, and the character dies at this many seconds after the warmup, for the death screen. 0 = off.
 	static const int AZ_LAB_DIE_AT = AZ_LAB_DIE_AT_VALUE;
+	// Mode 32: the rifle to put in hands; empty = one at random (make_lab_missions.ps1 -Rifle).
+	static const string AZ_LAB_RIFLE = "AZ_LAB_RIFLE_VALUE";
 	protected float m_AzOverlayClock;
 	protected bool m_AzOverlayDone;
 
@@ -903,6 +905,8 @@
 		if (ownPick == 1) ownRifle = "M4A1";
 		if (ownPick == 2) ownRifle = "AugShort";
 		if (ownPick == 3) ownRifle = "SVD";
+		if (AZ_LAB_RIFLE != "")
+			ownRifle = AZ_LAB_RIFLE;
 		Weapon_Base rifle = Weapon_Base.Cast(player.GetHumanInventory().CreateInHands(ownRifle));
 		if (rifle)
 			rifle.SpawnAmmo("", WeaponWithAmmoFlags.CHAMBER);
