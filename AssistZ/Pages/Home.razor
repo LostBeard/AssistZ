@@ -156,6 +156,8 @@
     [SupplyParameterFromQuery(Name = "see")] public int? See { get; set; }
     [SupplyParameterFromQuery(Name = "all")] public int? All { get; set; }
     [SupplyParameterFromQuery(Name = "veto")] public int? Veto { get; set; }
+    [SupplyParameterFromQuery(Name = "seemodel")] public string? SeeModel { get; set; }
+    [SupplyParameterFromQuery(Name = "seefull")] public int? SeeFull { get; set; }
 
     SoundLabeler Labeler => Session.Labeler;
 
@@ -189,7 +191,7 @@
 
     async Task ShareAsync()
     {
-        if (See is 1 or 2 && Session.Sight == null) Session.Sight = new AssistZ.Video.SightPass(JS, Http, await Gpu.GetAcceleratorAsync(), yardstick: See == 2);
+        if (See is 1 or 2 && Session.Sight == null) Session.Sight = new AssistZ.Video.SightPass(JS, Http, await Gpu.GetAcceleratorAsync(), yardstick: See == 2, nano: SeeModel == "n", wholeFrame: SeeFull != 0);
         await Session.StartDisplayAsync(PreviewCanvasId);
     }
 

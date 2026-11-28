@@ -31,7 +31,10 @@ namespace AssistZ.Video
         InferenceSession? _session;
         ObjectDetectionPipeline? _yolo;
         DetrDetectionPipeline? _detr;
-        const string DetrRepo = "onnx-community/dfine_s_coco-ONNX", DetrFile = "onnx/model.onnx";
+        const string DetrFile = "onnx/model.onnx";
+        readonly string _detrRepo;
+        /// <summary>Run the whole-frame pass too. Without it, the three tiles kept 36 of 39 slots against 37 on the lab runs, for a quarter less GPU (docs/PLAN.md).</summary>
+        readonly bool _wholeFrame;
         OffscreenCanvas? _canvas, _small;
         CanvasRenderingContext2D? _context, _smallContext;
         int _width, _height;
@@ -40,12 +43,16 @@ namespace AssistZ.Video
         bool _busy;
 
         /// <param name="yardstick">YOLOv8n and setup 4 in place of D-FINE-S: the lab's comparison, never for shipping.</param>
-        public SightPass(SpawnJSRuntime js, HttpClient http, Accelerator accelerator, bool yardstick = false)
+        /// <param name="nano">D-FINE-N (?seemodel=n) in place of D-FINE-S: 45 ms a tile on the RX 590 against 100. Its own bars are not chosen yet, so it runs with D-FINE-S's: for speed only.</param>
+        /// <param name="wholeFrame">The whole-frame pass as well as the three tiles (?seefull=0 leaves it out).</param>
+        public SightPass(SpawnJSRuntime js, HttpClient http, Accelerator accelerator, bool yardstick = false, bool nano = false, bool wholeFrame = true)
         {
             _js = js;
             _http = http;
             _accelerator = accelerator;
             _yardstick = yardstick;
+            _detrRepo = nano ? "onnx-community/dfine_n_coco-ONNX" : "onnx-community/dfine_s_coco-ONNX";
+            _wholeFrame = wholeFrame;
             Setup = yardstick ? SightSetup.Yolo4 : SightSetup.DFineS;
             _tracker = new SightTracker(Setup);
         }
@@ -61,7 +68,7 @@ namespace AssistZ.Video
             using var source = new HubModelSource(_js, _http);
             if (!_yardstick)
             {
-                await using var detrStream = await source.OpenAsync(DetrRepo, DetrFile);
+                await using var detrStream = await source.OpenAsync(_detrRepo, DetrFile);
                 _session = await InferenceSession.CreateFromStreamAsync(_accelerator, detrStream, inputShapes: new Dictionary<string, int[]> { ["pixel_values"] = new[] { 1, 3, TileSide, TileSide } });
                 _detr = new DetrDetectionPipeline(_session, _accelerator, TileSide) { EnableGraphCapture = true };
                 // As below: record the plan on a blank picture before the live loops start.
@@ -72,7 +79,7 @@ namespace AssistZ.Video
                     await _detr.DetectAsync(empty, TileSide, TileSide);
                     warm++;
                 }
-                Console.WriteLine($"[AssistZ] sight loaded model=dfine_s ms={clock.ElapsedMilliseconds} warm={warm} capture={CaptureStatus}");
+                Console.WriteLine($"[AssistZ] sight loaded model={_detrRepo.Split('/')[1]} whole={(_wholeFrame ? 1 : 0)} ms={clock.ElapsedMilliseconds} warm={warm} capture={CaptureStatus}");
                 return;
             }
             await using var stream = await source.OpenAsync(ModelHub.KnownModels.YOLOv8n, "yolov8n-onnx-web/yolov8n.onnx");
@@ -155,7 +162,7 @@ namespace AssistZ.Video
                         using var image = _context!.GetImageData(0, 0, _width, _height);
                         using var data = image.Data;
                         using var rgba = RgbaUpload.FromTypedArray(_accelerator, data, _width, _height);
-                        await DetectDetrAsync(rgba.View, "full", null, scale, boxes);
+                        if (_wholeFrame) await DetectDetrAsync(rgba.View, "full", null, scale, boxes);
                         for (int t = 0; t < TileLefts.Length; t++)
                             await DetectDetrAsync(rgba.View, $"tile{t}", ((int)(TileLefts[t] / scale), top, side, Math.Min(side, _height - top)), scale, boxes);
                     }
