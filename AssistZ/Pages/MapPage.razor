@@ -44,7 +44,7 @@
             {
                 <circle cx="@F(zone.X)" cy="@F(-zone.Z)" r="@F(zone.Radius)" class="map-zone"><title>Contaminated zone @zone.Name</title></circle>
             }
-            <MapBuildings Map="_map" Radius="@((float)(2.5 * _span / 800))" />
+            <MapBuildings Map="_map" Radius="@((float)(2.5 * _span / 800))" Hidden="_hidden" TierMask="_tierMask" Version="_filterVersion" />
             @foreach (var (name, cls, match) in EconomyMap.EventKinds)
             {
                 if (!_shownEvents.Contains(name)) continue;
@@ -77,8 +77,15 @@
             }
             @foreach (var (cls, name) in Legend)
             {
-                <span><i class="@cls"></i>@name</span>
+                <span class="map-filter @(_hidden.Contains(cls) ? "off" : "")" title="Show or hide" @onclick="() => ToggleUsage(cls)"><i class="@cls"></i>@name</span>
             }
+            <select @bind="TierFilter" @bind:after="TierChanged" disabled="@(_map?.BuildingTiers == null)">
+                <option value="0">Any tier</option>
+                <option value="30">Tier2 and up</option>
+                <option value="28">Tier3 and up</option>
+                <option value="24">Tier4 and Unique</option>
+                <option value="16">Unique</option>
+            </select>
         </div>
     }
 </div>
@@ -90,6 +97,13 @@
     ItemType? _item;
     List<ItemType> _matches = new();
     readonly HashSet<string> _shownEvents = new() { "Heli crashes" };
+    readonly HashSet<string> _hidden = new();
+    byte _tierMask;
+    int _filterVersion;
+    int TierFilter { get; set; }
+
+    void ToggleUsage(string cls) { if (!_hidden.Remove(cls)) _hidden.Add(cls); _filterVersion++; }
+    void TierChanged() { _tierMask = (byte)TierFilter; _filterVersion++; }
     /// <summary>The map's satellite image and world size from wwwroot/maps/maps.json; null when there is none (the game assets can be removed in one step, docs/PLAN.md).</summary>
     (string Href, float Size)? _satellite;
     bool _showSatellite = true;

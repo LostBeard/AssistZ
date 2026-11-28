@@ -68,6 +68,18 @@ namespace AssistZ.Tests
         }
 
         [Fact]
+        public void Search_ReadsNamesAsAPlayerTypesThem()
+        {
+            var types = EconomyMap.ParseTypes(Types.Replace("</types>", "<type name='PlateCarrierVest'><category name='clothes'/></type><type name='PlateCarrierHolster'><category name='clothes'/></type><type name='Plate'><category name='tools'/></type></types>"));
+            var m = new EconomyMap("test", EconomyMap.ParsePositions(Pos), EconomyMap.ParseProtos(Proto), types);
+            Assert.Equal("PlateCarrierVest", m.FindItems("plate carrier vest").First().Name);
+            Assert.Equal(new[] { "PlateCarrierVest", "PlateCarrierHolster" }, m.FindItems("carrier plate").Select(i => i.Name).OrderByDescending(n => n).ToArray());   // words in any order
+            Assert.Equal("Plate", m.FindItems("plate").First().Name);                       // an exact name first
+            Assert.Equal("CarBattery", m.FindItems("car_battery").First().Name);
+            Assert.Empty(m.FindItems("   "));
+        }
+
+        [Fact]
         public void Colour_FollowsWhatAPlayerHuntsFor()
         {
             var m = Sample();

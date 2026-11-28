@@ -237,10 +237,27 @@ namespace AssistZ.Map
         public static bool CanHold(BuildingProto building, ItemType item) =>
             item.Category != null && building.Categories.Contains(item.Category) && building.Usages.Overlaps(item.Usages);
 
-        /// <summary>Items whose name contains the text, for a search box: exact match first, then shortest names.</summary>
-        public IEnumerable<ItemType> FindItems(string text) =>
-            Items.Values.Where(i => i.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(i => !i.Name.Equals(text, StringComparison.OrdinalIgnoreCase)).ThenBy(i => i.Name.Length);
+        /// <summary>A name as a player types it: no spaces, underscores or hyphens, lower case. "plate carrier" finds PlateCarrierVest.</summary>
+        public static string Squash(string s)
+        {
+            var b = new System.Text.StringBuilder(s.Length);
+            foreach (char c in s)
+                if (c is not (' ' or '_' or '-')) b.Append(char.ToLowerInvariant(c));
+            return b.ToString();
+        }
+
+        /// <summary>Items whose name holds every word of the text (as <see cref="Squash"/> reads them), for a search box: an exact name first, then names that start with it, then the shortest.</summary>
+        public IEnumerable<ItemType> FindItems(string text)
+        {
+            string whole = Squash(text);
+            var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Squash).Where(w => w.Length > 0).ToArray();
+            if (words.Length == 0) return Array.Empty<ItemType>();
+            return Items.Values
+                .Select(i => (Item: i, Key: Squash(i.Name)))
+                .Where(x => words.All(w => x.Key.Contains(w)))
+                .OrderBy(x => x.Key != whole).ThenBy(x => !x.Key.StartsWith(whole)).ThenBy(x => x.Key.Length)
+                .Select(x => x.Item);
+        }
 
         /// <summary>Buildings where the item can spawn, nearest to (x, z) first when a place is given.</summary>
         public List<LootBuilding> WhereToFind(ItemType item, float? x = null, float? z = null)

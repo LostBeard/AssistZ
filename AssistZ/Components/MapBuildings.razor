@@ -3,9 +3,12 @@
 
 @* Every lootable building as a dot coloured by its first usage. Drawn once per map: pan and zoom only change the outer svg's viewBox, so 13,000 dots are not diffed on every mouse move. *@
 <g class="map-buildings">
-    @foreach (var b in Map.Buildings)
+    @for (int i = 0; i < Map.Buildings.Count; i++)
     {
-        <circle cx="@F(b.X)" cy="@F(-b.Z)" r="@F(Radius)" class="map-b @UsageClass(Map.MainUsage(b.Type))" />
+        var b = Map.Buildings[i];
+        string cls = UsageClass(Map.MainUsage(b.Type));
+        if (Hidden.Contains(cls) || (TierMask != 0 && Map.BuildingTiers is byte[] t && (t[i] & TierMask) == 0)) continue;
+        <circle cx="@F(b.X)" cy="@F(-b.Z)" r="@F(Radius)" class="map-b @cls" />
     }
 </g>
 
@@ -13,13 +16,20 @@
     [Parameter, EditorRequired] public EconomyMap Map { get; set; } = default!;
     /// <summary>Dot radius in world metres, so a dot stays a few pixels at any zoom. Only a zoom changes it.</summary>
     [Parameter] public float Radius { get; set; } = 6;
+    /// <summary>Usage classes to leave out (the filter).</summary>
+    [Parameter] public IReadOnlySet<string> Hidden { get; set; } = new HashSet<string>();
+    /// <summary>Only buildings in one of these tiers (EconomyMap.TierNames bits); 0 = any.</summary>
+    [Parameter] public byte TierMask { get; set; }
+    /// <summary>Bump when Hidden or TierMask change, so the layer draws again.</summary>
+    [Parameter] public int Version { get; set; }
 
     EconomyMap? _drawn;
     float _drawnRadius;
+    int _drawnVersion = -1;
 
-    protected override bool ShouldRender() => !ReferenceEquals(_drawn, Map) || _drawnRadius != Radius;
+    protected override bool ShouldRender() => !ReferenceEquals(_drawn, Map) || _drawnRadius != Radius || _drawnVersion != Version;
 
-    protected override void OnAfterRender(bool firstRender) { _drawn = Map; _drawnRadius = Radius; }
+    protected override void OnAfterRender(bool firstRender) { _drawn = Map; _drawnRadius = Radius; _drawnVersion = Version; }
 
     /// <summary>The usage's colour class: a few kinds a player looks for, the rest grey.</summary>
     public static string UsageClass(string? usage) => usage?.ToLowerInvariant() switch
