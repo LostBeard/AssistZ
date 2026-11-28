@@ -9,6 +9,9 @@ namespace AssistZ.Map
     /// <summary>What a building type can hold: the game's usages for it (Industrial, Farm, Military, ...) and the item categories its containers take.</summary>
     public sealed record BuildingProto(string Type, IReadOnlySet<string> Usages, IReadOnlySet<string> Categories);
 
+    /// <summary>A static contaminated (gas) zone from cfgeffectarea.json: centre and radius in world metres. A danger area, and where "ContaminatedArea" loot spawns.</summary>
+    public readonly record struct ContaminatedZone(string Name, float X, float Z, float Radius);
+
     /// <summary>An item as the economy spawns it: its category (tools, weapons, ...) and the usages it spawns in.</summary>
     public sealed record ItemType(string Name, string? Category, IReadOnlySet<string> Usages);
 
@@ -22,13 +25,43 @@ namespace AssistZ.Map
         public IReadOnlyList<LootBuilding> Buildings { get; }
         public IReadOnlyDictionary<string, BuildingProto> Protos { get; }
         public IReadOnlyDictionary<string, ItemType> Items { get; }
+        public IReadOnlyList<ContaminatedZone> Zones { get; }
 
-        public EconomyMap(string mapName, IReadOnlyList<LootBuilding> buildings, IReadOnlyDictionary<string, BuildingProto> protos, IReadOnlyDictionary<string, ItemType> items)
+        public EconomyMap(string mapName, IReadOnlyList<LootBuilding> buildings, IReadOnlyDictionary<string, BuildingProto> protos, IReadOnlyDictionary<string, ItemType> items, IReadOnlyList<ContaminatedZone>? zones = null)
         {
             MapName = mapName;
             Buildings = buildings;
             Protos = protos;
             Items = items;
+            Zones = zones ?? Array.Empty<ContaminatedZone>();
+        }
+
+        /// <summary>The usage the game gives buildings inside a contaminated zone: an M4A1 on Nasdara spawns only there (usage ContaminatedArea), so without zones it found no building.</summary>
+        public const string ContaminatedUsage = "ContaminatedArea";
+
+        /// <summary>cfgeffectarea.json: the static contaminated zones (Type ContaminatedArea_Static), Data.Pos [x, y, z] and Data.Radius.</summary>
+        public static List<ContaminatedZone> ParseZones(string json)
+        {
+            var zones = new List<ContaminatedZone>();
+            using var doc = System.Text.Json.JsonDocument.Parse(json, new System.Text.Json.JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
+            if (!doc.RootElement.TryGetProperty("Areas", out var areas)) return zones;
+            foreach (var a in areas.EnumerateArray())
+            {
+                if (!a.TryGetProperty("Type", out var t) || t.GetString()?.Contains("ContaminatedArea_Static") != true) continue;
+                if (!a.TryGetProperty("Data", out var d) || !d.TryGetProperty("Pos", out var pos) || !d.TryGetProperty("Radius", out var r)) continue;
+                var p = pos.EnumerateArray().Select(v => v.GetSingle()).ToArray();
+                if (p.Length < 3) continue;
+                zones.Add(new ContaminatedZone(a.TryGetProperty("AreaName", out var n) ? n.GetString() ?? "" : "", p[0], p[2], r.GetSingle()));
+            }
+            return zones;
+        }
+
+        /// <summary>Is (x, z) inside a contaminated zone?</summary>
+        public bool InZone(float x, float z)
+        {
+            foreach (var zn in Zones)
+                if ((x - zn.X) * (x - zn.X) + (z - zn.Z) * (z - zn.Z) <= zn.Radius * zn.Radius) return true;
+            return false;
         }
 
         /// <summary>The raw files' address in Bohemia's repo, for a map folder such as "dayzOffline.nasdara".</summary>
@@ -49,7 +82,11 @@ namespace AssistZ.Map
             var pos = http.GetStringAsync(folder + "mapgrouppos.xml", ct);
             var proto = http.GetStringAsync(folder + "mapgroupproto.xml", ct);
             var types = http.GetStringAsync(folder + "db/types.xml", ct);
-            return new EconomyMap(mapName, ParsePositions(await pos), ParseProtos(await proto), ParseTypes(await types));
+            var zones = http.GetStringAsync(folder + "cfgeffectarea.json", ct);
+            List<ContaminatedZone> zoneList;
+            try { zoneList = ParseZones(await zones); }
+            catch (HttpRequestException) { zoneList = new(); }   // a map without the file has no static zones
+            return new EconomyMap(mapName, ParsePositions(await pos), ParseProtos(await proto), ParseTypes(await types), zoneList);
         }
 
         static XmlReader Reader(string xml) => XmlReader.Create(new StringReader(xml), new XmlReaderSettings { IgnoreComments = true, DtdProcessing = DtdProcessing.Ignore });
@@ -144,8 +181,13 @@ namespace AssistZ.Map
         public List<LootBuilding> WhereToFind(ItemType item, float? x = null, float? z = null)
         {
             var hits = new List<LootBuilding>();
+            bool zoneItem = item.Usages.Contains(ContaminatedUsage);
             foreach (var b in Buildings)
-                if (Protos.TryGetValue(b.Type, out var p) && CanHold(p, item)) hits.Add(b);
+            {
+                if (!Protos.TryGetValue(b.Type, out var p)) continue;
+                // Inside a zone a building also counts as ContaminatedArea, the usage the game gives it there.
+                if (CanHold(p, item) || (zoneItem && item.Category != null && p.Categories.Contains(item.Category) && InZone(b.X, b.Z))) hits.Add(b);
+            }
             if (x is float px && z is float pz)
                 hits.Sort((a, b) => ((a.X - px) * (a.X - px) + (a.Z - pz) * (a.Z - pz)).CompareTo((b.X - px) * (b.X - px) + (b.Z - pz) * (b.Z - pz)));
             return hits;

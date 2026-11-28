@@ -34,6 +34,10 @@
     {
         <svg class="map-svg" viewBox="@ViewBox" @onwheel="Wheel" @onwheel:preventDefault @onmousedown="Down" @onmousemove="Move" @onmouseup="Up" @onmouseleave="Up" @onclick="Click" @ref="_svg">
             <rect x="0" y="@F(-World)" width="@F(World)" height="@F(World)" class="map-ground" />
+            @foreach (var zone in _map.Zones)
+            {
+                <circle cx="@F(zone.X)" cy="@F(-zone.Z)" r="@F(zone.Radius)" class="map-zone"><title>Contaminated zone @zone.Name</title></circle>
+            }
             <MapBuildings Map="_map" Radius="@((float)(2.5 * _span / 800))" />
             <MapHits Hits="_hits" Radius="@((float)(5 * _span / 800))" />
             @if (_waypoint != null)
@@ -75,7 +79,7 @@
     static readonly (string, string)[] Legend =
     {
         ("u-military", "Military"), ("u-police", "Police"), ("u-medic", "Medic"), ("u-industrial", "Industrial"),
-        ("u-farm", "Farm"), ("u-hunting", "Hunting"), ("u-town", "Town, village"), ("u-fire", "Firefighter"), ("u-other", "Other"),
+        ("u-farm", "Farm"), ("u-hunting", "Hunting"), ("u-town", "Town, village"), ("u-fire", "Firefighter"), ("u-other", "Other"), ("u-zone", "Contaminated zone"),
     };
 
     protected override Task OnInitializedAsync() => LoadAsync();

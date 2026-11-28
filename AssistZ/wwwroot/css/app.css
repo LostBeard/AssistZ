@@ -316,3 +316,5 @@ body.pip .hud { border: 0; border-radius: 0; background: transparent; height: 10
 .u-other { fill: #5b6470; background: #5b6470; }
 .map-chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
 .map-near { stroke: #4dd0e1; stroke-width: 3; }
+.map-zone { fill: rgba(170, 255, 60, 0.18); stroke: rgba(170, 255, 60, 0.7); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.u-zone { background: rgba(170, 255, 60, 0.6); }

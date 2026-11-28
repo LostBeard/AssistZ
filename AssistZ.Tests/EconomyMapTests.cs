@@ -93,6 +93,24 @@ namespace AssistZ.Tests
             Assert.Equal("CarRadiator", m.FindItems("car").Skip(1).First().Name);
         }
 
+        [Fact]
+        public void ZoneLoot_SpawnsInBuildingsInsideAContaminatedZone()
+        {
+            const string zonesJson = """
+                { "Areas": [
+                  { "AreaName": "Gas1", "Type": "ContaminatedArea_Static", "Data": { "Pos": [ 5000, 300, 6000 ], "Radius": 100 } },
+                  { "AreaName": "Dyn", "Type": "ContaminatedArea_Dynamic", "Data": { "Pos": [ 100, 0, 200 ], "Radius": 500 } }
+                ] }
+                """;
+            var zones = EconomyMap.ParseZones(zonesJson);
+            Assert.Single(zones);                                                     // static zones only
+            var types = EconomyMap.ParseTypes(Types.Replace("</types>", "<type name='Gun2'><category name='weapons'/><usage name='ContaminatedArea'/></type></types>"));
+            var m = new EconomyMap("test", EconomyMap.ParsePositions(Pos), EconomyMap.ParseProtos(Proto), types, zones);
+            Assert.True(m.InZone(5050, 6000));
+            Assert.False(m.InZone(900, 900));
+            Assert.Single(m.WhereToFind(m.Items["Gun2"]));                            // the barracks inside the zone takes weapons
+        }
+
         // Bohemia's real Nasdara files, fetched as the app fetches them. Needs the network.
         [Fact]
         public async Task Nasdara_FromBohemiasRepo()
@@ -105,6 +123,8 @@ namespace AssistZ.Tests
             var batteries = m.WhereToFind(m.Items["CarBattery"]);
             Assert.True(batteries.Count > 10, $"{batteries.Count} places for a car battery");
             Assert.All(batteries, b => Assert.True(EconomyMap.CanHold(m.Protos[b.Type], m.Items["CarBattery"])));
+            Assert.NotEmpty(m.Zones);
+            Assert.NotEmpty(m.WhereToFind(m.Items["M4A1"]));                         // usage ContaminatedArea: found only through the zones
         }
     }
 }
