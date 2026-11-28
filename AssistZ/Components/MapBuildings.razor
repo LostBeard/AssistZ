@@ -1,0 +1,39 @@
+@using AssistZ.Map
+@using System.Globalization
+
+@* Every lootable building as a dot coloured by its first usage. Drawn once per map: pan and zoom only change the outer svg's viewBox, so 13,000 dots are not diffed on every mouse move. *@
+<g class="map-buildings">
+    @foreach (var b in Map.Buildings)
+    {
+        <circle cx="@F(b.X)" cy="@F(-b.Z)" r="@F(Radius)" class="map-b @UsageClass(Map.MainUsage(b.Type))" />
+    }
+</g>
+
+@code {
+    [Parameter, EditorRequired] public EconomyMap Map { get; set; } = default!;
+    /// <summary>Dot radius in world metres, so a dot stays a few pixels at any zoom. Only a zoom changes it.</summary>
+    [Parameter] public float Radius { get; set; } = 6;
+
+    EconomyMap? _drawn;
+    float _drawnRadius;
+
+    protected override bool ShouldRender() => !ReferenceEquals(_drawn, Map) || _drawnRadius != Radius;
+
+    protected override void OnAfterRender(bool firstRender) { _drawn = Map; _drawnRadius = Radius; }
+
+    /// <summary>The usage's colour class: a few kinds a player looks for, the rest grey.</summary>
+    public static string UsageClass(string? usage) => usage?.ToLowerInvariant() switch
+    {
+        "military" => "u-military",
+        "police" => "u-police",
+        "medic" => "u-medic",
+        "industrial" => "u-industrial",
+        "farm" => "u-farm",
+        "hunting" => "u-hunting",
+        "town" or "village" => "u-town",
+        "firefighter" => "u-fire",
+        _ => "u-other",
+    };
+
+    static string F(float v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+}

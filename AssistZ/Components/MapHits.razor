@@ -1,0 +1,25 @@
+@using AssistZ.Map
+@using System.Globalization
+
+@* Rings around the buildings a search found. Like MapBuildings, drawn only when the list or the zoom changes: a car battery lights up over 5,000 buildings on Nasdara, too many to diff on every pan. *@
+<g class="map-hits">
+    @foreach (var b in Hits)
+    {
+        <circle cx="@F(b.X)" cy="@F(-b.Z)" r="@F(Radius)" class="@Class" />
+    }
+</g>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LootBuilding> Hits { get; set; } = Array.Empty<LootBuilding>();
+    [Parameter] public float Radius { get; set; } = 14;
+    [Parameter] public string Class { get; set; } = "map-hit";
+
+    IReadOnlyList<LootBuilding>? _drawn;
+    float _drawnRadius;
+
+    protected override bool ShouldRender() => !ReferenceEquals(_drawn, Hits) || _drawnRadius != Radius;
+
+    protected override void OnAfterRender(bool firstRender) { _drawn = Hits; _drawnRadius = Radius; }
+
+    static string F(float v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+}

@@ -24,6 +24,7 @@
     <Compile Include="..\AssistZ\Audio\GunProbe.cs" Link="Under test\GunProbe.cs" />
     <Compile Include="..\AssistZ\Audio\OpenSetVeto.cs" Link="Under test\OpenSetVeto.cs" />
     <Compile Include="..\AssistZ\Video\MotionState.cs" Link="Under test\MotionState.cs" />
+    <Compile Include="..\AssistZ\Map\EconomyMap.cs" Link="Under test\EconomyMap.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

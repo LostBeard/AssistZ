@@ -291,3 +291,28 @@ body.pip .hud { border: 0; border-radius: 0; background: transparent; height: 10
     .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
     .telemetry { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
 }
+
+/* ---- Map (/map) */
+.map-page { padding: 12px; color: var(--text); }
+.map-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.map-bar input { width: 240px; }
+.map-note { color: var(--muted); font-size: 13px; }
+.map-credit { margin-left: auto; color: var(--muted); font-size: 11px; }
+.map-svg { width: 800px; height: 800px; display: block; background: #0d1117; border: 1px solid var(--line); cursor: grab; user-select: none; }
+.map-ground { fill: #161b22; }
+.map-b { stroke: none; }
+.map-hit { fill: none; stroke: #ffffff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.map-waypoint { fill: #4dd0e1; stroke: #0d1117; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.u-military { fill: #ff4d4d; background: #ff4d4d; }
+.u-police { fill: #4d79ff; background: #4d79ff; }
+.u-medic { fill: #3ddc84; background: #3ddc84; }
+.u-industrial { fill: #ff9f2e; background: #ff9f2e; }
+.u-farm { fill: #d4c14a; background: #d4c14a; }
+.u-hunting { fill: #a0723c; background: #a0723c; }
+.u-town { fill: #9aa7b4; background: #9aa7b4; }
+.u-fire { fill: #ff6f91; background: #ff6f91; }
+.u-other { fill: #5b6470; background: #5b6470; }
+.map-chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+.map-near { stroke: #4dd0e1; stroke-width: 3; }

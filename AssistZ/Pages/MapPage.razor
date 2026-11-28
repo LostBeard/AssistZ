@@ -1,0 +1,161 @@
+@page "/map"
+@using AssistZ.Map
+@using AssistZ.Components
+@using System.Globalization
+@inject HttpClient Http
+
+<PageTitle>AssistZ map</PageTitle>
+
+@* Map v1 (docs/PLAN.md, the map): the official maps' lootable buildings from Bohemia's public economy files, fetched at run time; search an item to see where it can spawn; click to set a waypoint. No satellite image until TJ decides on game assets. *@
+<div class="map-page">
+    <div class="map-bar">
+        <select @bind="MapName" @bind:after="LoadAsync">
+            @foreach (var name in EconomyMap.Folders.Keys)
+            {
+                <option value="@name">@name</option>
+            }
+        </select>
+        <input placeholder="Find an item, e.g. battery" @bind="Search" @bind:event="oninput" @bind:after="Find" />
+        @foreach (var other in _matches.Skip(1).Take(5))
+        {
+            <button class="map-chip" @onclick="() => Pick(other)">@other.Name</button>
+        }
+        @if (_item != null)
+        {
+            <span class="map-note">@_item.Name (@(_item.Category ?? "no category"), @string.Join(", ", _item.Usages)): @_hits.Count buildings@(_waypoint is (float wx, float wz) && _hits.Count > 0 ? $", nearest the waypoint {Metres(_hits[0], wx, wz)}" : "")</span>
+        }
+        else if (_status != null)
+        {
+            <span class="map-note">@_status</span>
+        }
+        <span class="map-credit">Loot data: Bohemia Interactive's DayZ Central Economy (ADPL-SA)</span>
+    </div>
+    @if (_map != null)
+    {
+        <svg class="map-svg" viewBox="@ViewBox" @onwheel="Wheel" @onwheel:preventDefault @onmousedown="Down" @onmousemove="Move" @onmouseup="Up" @onmouseleave="Up" @onclick="Click" @ref="_svg">
+            <rect x="0" y="@F(-World)" width="@F(World)" height="@F(World)" class="map-ground" />
+            <MapBuildings Map="_map" Radius="@((float)(2.5 * _span / 800))" />
+            <MapHits Hits="_hits" Radius="@((float)(5 * _span / 800))" />
+            @if (_waypoint != null)
+            {
+                <MapHits Hits="_nearest" Radius="@((float)(9 * _span / 800))" Class="map-hit map-near" />
+            }
+            @if (_waypoint is (float x, float z))
+            {
+                <path d="@Pin(x, z)" class="map-waypoint" />
+            }
+        </svg>
+        <div class="map-legend">
+            @foreach (var (cls, name) in Legend)
+            {
+                <span><i class="@cls"></i>@name</span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    string MapName { get; set; } = "nasdara";
+    string Search { get; set; } = "";
+    EconomyMap? _map;
+    ItemType? _item;
+    List<ItemType> _matches = new();
+    List<LootBuilding> _hits = new();
+    /// <summary>The ten nearest to the waypoint, ringed larger.</summary>
+    List<LootBuilding> _nearest = new();
+    string? _status = "Loading";
+    (float X, float Z)? _waypoint;
+    ElementReference _svg;
+
+    // The view, in world metres: centre and how many metres the shorter side shows. y is -z, so north is up.
+    double _cx, _cz, _span, _scale = 1;
+    double World => _map == null ? 15360 : Math.Max(_map.Buildings.Max(b => b.X), _map.Buildings.Max(b => b.Z)) + 200;
+    string ViewBox => string.Create(CultureInfo.InvariantCulture, $"{_cx - _span / 2:0} {-_cz - _span / 2:0} {_span:0} {_span:0}");
+
+    static readonly (string, string)[] Legend =
+    {
+        ("u-military", "Military"), ("u-police", "Police"), ("u-medic", "Medic"), ("u-industrial", "Industrial"),
+        ("u-farm", "Farm"), ("u-hunting", "Hunting"), ("u-town", "Town, village"), ("u-fire", "Firefighter"), ("u-other", "Other"),
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    async Task LoadAsync()
+    {
+        _status = $"Loading {MapName} from Bohemia's repo";
+        _map = null; _item = null; _hits.Clear(); _waypoint = null;
+        StateHasChanged();
+        try
+        {
+            _map = await EconomyMap.LoadAsync(Http, MapName);
+            double w = World;
+            _cx = w / 2; _cz = w / 2; _span = w; _scale = 1;
+            _status = $"{_map.Buildings.Count} lootable buildings, {_map.Items.Count} items";
+            Find();
+        }
+        catch (Exception ex)
+        {
+            _status = $"Could not load {MapName}: {ex.Message}";
+        }
+    }
+
+    void Find()
+    {
+        _matches = _map != null && Search.Trim().Length >= 3 ? _map.FindItems(Search.Trim()).ToList() : new();
+        // Keep a pick the player made from the other matches while it still matches.
+        if (_item == null || !_matches.Contains(_item)) _item = _matches.FirstOrDefault();
+        _hits = _item != null ? _map!.WhereToFind(_item, _waypoint?.X, _waypoint?.Z) : new();
+        _nearest = _hits.Take(10).ToList();
+    }
+
+    void Pick(ItemType item)
+    {
+        _item = item;
+        _hits = _map!.WhereToFind(item, _waypoint?.X, _waypoint?.Z);
+        _nearest = _hits.Take(10).ToList();
+    }
+
+    // Pan with the left button, zoom with the wheel, click (without a drag) to set the waypoint.
+    bool _dragging, _dragged;
+    double _lastX, _lastY;
+
+    void Wheel(WheelEventArgs e)
+    {
+        double f = e.DeltaY > 0 ? 1.25 : 0.8;
+        _span = Math.Clamp(_span * f, 200, World * 1.2);
+        _scale = _span / World;
+    }
+
+    void Down(MouseEventArgs e) { _dragging = true; _dragged = false; _lastX = e.ClientX; _lastY = e.ClientY; }
+    void Up(MouseEventArgs e) => _dragging = false;
+
+    void Move(MouseEventArgs e)
+    {
+        if (!_dragging) return;
+        double dx = e.ClientX - _lastX, dy = e.ClientY - _lastY;
+        if (Math.Abs(dx) + Math.Abs(dy) > 3) _dragged = true;
+        // Pixels to metres: the svg is square in the page's width.
+        double perPixel = _span / 800;
+        _cx -= dx * perPixel; _cz += dy * perPixel;
+        _lastX = e.ClientX; _lastY = e.ClientY;
+    }
+
+    void Click(MouseEventArgs e)
+    {
+        if (_dragged) return;
+        // offsetX/Y are in the svg's own pixels, its box assumed 800 square (the CSS fixes it).
+        double perPixel = _span / 800;
+        _waypoint = ((float)(_cx - _span / 2 + e.OffsetX * perPixel), (float)(_cz + _span / 2 - e.OffsetY * perPixel));
+        Find();
+    }
+
+    static string Metres(LootBuilding b, float x, float z) => $"{Math.Sqrt((b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z)):0} m";
+
+    string Pin(float x, float z)
+    {
+        double s = 30 * _scale + 10;
+        return string.Create(CultureInfo.InvariantCulture, $"M{x:0} {-z:0} l{-s / 2:0.#} {-s:0.#} h{s:0.#} z");
+    }
+
+    static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+}

@@ -1,0 +1,110 @@
+using AssistZ.Map;
+using Xunit;
+
+namespace AssistZ.Tests
+{
+    public class EconomyMapTests
+    {
+        // Hand-written in the files' own shapes (not Bohemia's content).
+        const string Pos = """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+            <map>
+                <group name="Land_Shed_A" pos="100.5 280.0 200.25" rpy="0 0 0" a="0" />
+                <group name="Land_Barracks_A" pos="5000 300 6000" rpy="0 0 0" a="0" />
+                <group name="Land_Shed_A" pos="900 280 900" rpy="0 0 0" a="0" />
+            </map>
+            """;
+        const string Proto = """
+            <?xml version='1.0' encoding='UTF-8'?>
+            <prototype>
+                <defaults><default name="group" lootmax="6" /></defaults>
+                <group name="Land_Shed_A" lootmax="2">
+                    <usage name="Industrial" />
+                    <usage name="Farm" />
+                    <container name="lootFloor" lootmax="2">
+                        <category name="tools" />
+                        <tag name="floor" />
+                        <point pos="0 0 0" range="0.5" height="1" flags="32" />
+                    </container>
+                </group>
+                <group name="Land_Barracks_A" lootmax="6">
+                    <usage name="Military" />
+                    <container name="lootFloor"><category name="weapons" /></container>
+                </group>
+            </prototype>
+            """;
+        const string Types = """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+            <types>
+                <type name="CarBattery"><nominal>40</nominal><category name="tools"/><usage name="Industrial"/></type>
+                <type name="M4A1"><category name="weapons"/><usage name="Military"/></type>
+                <type name="Apple"><category name="food"/><usage name="Farm"/></type>
+                <type name="CarRadiator"><category name="tools"/><usage name="Industrial"/></type>
+            </types>
+            """;
+
+        static EconomyMap Sample() => new("test", EconomyMap.ParsePositions(Pos), EconomyMap.ParseProtos(Proto), EconomyMap.ParseTypes(Types));
+
+        [Fact]
+        public void Parses_PositionsProtosAndTypes()
+        {
+            var m = Sample();
+            Assert.Equal(3, m.Buildings.Count);
+            Assert.Equal(new LootBuilding("Land_Shed_A", 100.5f, 200.25f), m.Buildings[0]);
+            Assert.Equal(2, m.Protos.Count);
+            Assert.True(m.Protos["Land_Shed_A"].Usages.SetEquals(new[] { "Industrial", "Farm" }));
+            Assert.True(m.Protos["Land_Shed_A"].Categories.SetEquals(new[] { "tools" }));
+            Assert.Equal("tools", m.Items["CarBattery"].Category);
+            Assert.Contains("Industrial", m.Items["carbattery"].Usages);      // names are case-blind, as in the game
+        }
+
+        [Fact]
+        public void AnItemSpawnsWhereUsageAndCategoryBothMatch()
+        {
+            var m = Sample();
+            Assert.Equal(2, m.WhereToFind(m.Items["CarBattery"]).Count);      // both sheds: Industrial and tools
+            Assert.Single(m.WhereToFind(m.Items["M4A1"]));                     // the barracks
+            Assert.Empty(m.WhereToFind(m.Items["Apple"]));                      // the shed is Farm, but takes no food
+        }
+
+        [Fact]
+        public void Colour_FollowsWhatAPlayerHuntsFor()
+        {
+            var m = Sample();
+            Assert.Equal("Farm", m.MainUsage("Land_Shed_A"));       // listed Industrial first
+            Assert.Equal("Military", m.MainUsage("Land_Barracks_A"));
+            Assert.Null(m.MainUsage("Land_Unknown"));
+        }
+
+        [Fact]
+        public void NearestFirst_WhenAPlaceIsGiven()
+        {
+            var m = Sample();
+            var hits = m.WhereToFind(m.Items["CarBattery"], 1000, 1000);
+            Assert.Equal(900f, hits[0].X);
+            Assert.Equal(100.5f, hits[1].X);
+        }
+
+        [Fact]
+        public void Search_PutsAnExactNameFirst()
+        {
+            var m = Sample();
+            Assert.Equal(new[] { "CarBattery" }, m.FindItems("battery").Select(i => i.Name));
+            Assert.Equal("CarRadiator", m.FindItems("car").Skip(1).First().Name);
+        }
+
+        // Bohemia's real Nasdara files, fetched as the app fetches them. Needs the network.
+        [Fact]
+        public async Task Nasdara_FromBohemiasRepo()
+        {
+            using var http = new HttpClient();
+            var m = await EconomyMap.LoadAsync(http, "nasdara");
+            Assert.True(m.Buildings.Count > 1000, $"{m.Buildings.Count} buildings");
+            Assert.True(m.Protos.Count > 100, $"{m.Protos.Count} building types");
+            Assert.True(m.Items.ContainsKey("CarBattery"));
+            var batteries = m.WhereToFind(m.Items["CarBattery"]);
+            Assert.True(batteries.Count > 10, $"{batteries.Count} places for a car battery");
+            Assert.All(batteries, b => Assert.True(EconomyMap.CanHold(m.Protos[b.Type], m.Items["CarBattery"])));
+        }
+    }
+}
