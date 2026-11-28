@@ -88,6 +88,9 @@ namespace AssistZ.Services
         /// <summary>?see=1: the video detector beside the sound work, logged only, to measure whether it fits. Lab only for now: nothing reaches the radar.</summary>
         public SightPass? Sight { get; set; }
         Task? _sightRun;
+        /// <summary>?rifle=1: is the player's own rifle raised (RiflePass), feeding the own-shot rule; lab switch until its live test passes.</summary>
+        public RiflePass? Rifle { get; set; }
+        Task? _rifleRun;
         /// <summary>A gunfire word outnumbered by thunder in its burst takes thunder (on; ?yield=0 to compare). In dry storms false gunshots 8 -> 0, real gunfire in storms unchanged on fresh runs (97/103, 116/118).</summary>
         public bool GunfireYieldsToThunder { get; set; }
         /// <summary>Audio chunks the reader may queue before Chrome drops the oldest; about 5 s at 10 ms a chunk. On Chrome's default a live run lost about 2.1 s in 150 s, in stalls of up to 180 ms, mostly in the first minute; with this, none, and names came no later (docs/PLAN.md). Null = Chrome's default: ?audiobuf=0.</summary>
@@ -266,6 +269,7 @@ namespace AssistZ.Services
             _yaw = new YawTracker(accelerator) { LogBigShifts = LabLogging };
             _motion = new MotionMeter(accelerator);
             if (Sight != null) await Sight.LoadAsync();
+            if (Rifle != null) await Rifle.LoadAsync();
             LastYaw = null;
             YawRatePixels = 0;
             YawRateDegrees = 0;
@@ -329,11 +333,13 @@ namespace AssistZ.Services
                 if (_audioLoop != null) await _audioLoop;
                 if (_labeling != null) await _labeling;
                 if (_sightRun != null) await _sightRun;
+                if (_rifleRun != null) await _rifleRun;
             }
             catch (OperationCanceledException) { }
             _videoLoop = _audioLoop = null;
             _labeling = null;
             _sightRun = null;
+            _rifleRun = null;
             _toLabel.Clear();
             if (_videoTrack != null) _videoTrack.OnEnded -= OnTrackEnded;
             _videoTrack?.Dispose();
@@ -388,6 +394,8 @@ namespace AssistZ.Services
                         await TrackYawAsync(frame.Timestamp / 1e6);
                         if (Sight is { Due: true })
                             _sightRun = Sight.StartAsync(frame);
+                        if (Rifle is { Due: true })
+                            _rifleRun = Rifle.StartAsync(frame);
                     }
                     finally
                     {
@@ -599,7 +607,9 @@ namespace AssistZ.Services
                     if (Labeler.IsWorldEvent(label) || (gunfireYields && label is "gunshot" or "automatic fire")) label = burstWord;
                 }
                 // Video: a gunshot from straight ahead while the player's own rifle is up is the player's (SightRules.OwnShot). Only with video on.
-                if (Sight != null && i >= 0 && SightRules.OwnShot(label, ev.AzimuthDegrees, ev.Time, Sight.RifleUpTimes(), SoundMarks.OwnMaxAzimuth))
+                // The rifle check (RiflePass) when it runs; otherwise the detector's wide boxes (D-FINE-S only).
+                DateTime[]? rifleUp = Rifle?.RifleUpTimes() ?? Sight?.RifleUpTimes();
+                if (rifleUp != null && i >= 0 && SightRules.OwnShot(label, ev.AzimuthDegrees, ev.Time, rifleUp, SoundMarks.OwnMaxAzimuth))
                 {
                     Console.WriteLine($"[AssistZ] ownshot end={ev.EndSample} was={label}");
                     label = "own shot";

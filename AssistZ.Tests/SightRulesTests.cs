@@ -58,6 +58,14 @@ namespace AssistZ.Tests
             Assert.Equal(kept, SightRules.Keep(new SightBox("tile1", x, y, w, h, 0.95f), SightSetup.DFineS));
 
         [Fact]
+        public void GameArea_LeavesOutTheWindowFrame()
+        {
+            Assert.Equal((1, 37, 1600, 900), SightRules.GameArea(1602, 938));   // the lab's shared window
+            Assert.Equal((0, 0, 1920, 1080), SightRules.GameArea(1920, 1080));  // a 16:9 share is all game
+            Assert.Equal((0, 0, 800, 200), SightRules.GameArea(800, 200));      // too short for 16:9 inside: all of it
+        }
+
+        [Fact]
         public void RifleUp_IsAWideBoxNearTheMiddle()
         {
             Assert.True(SightRules.RifleUp(new[] { new SightBox("tile1", 760, 530, 280, 224, 0.85f) }));    // as logged live

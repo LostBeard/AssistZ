@@ -62,6 +62,14 @@ namespace AssistZ.Video
         public static bool Keep(SightBox b, SightSetup setup) =>
             Standing(b) && b.Y + b.H < ArmsReach && (b.Kind == "full" ? b.Confidence >= setup.FullBar : b.Confidence >= setup.TileBar && Math.Abs(b.Y - TileTop) >= 2);
 
+        /// <summary>The game picture inside a shared window: a shared window comes with its title bar and borders (1602 x 938 for a 1600 x 900 game). A 16:9 share is taken as all game; other shapes as a 16:9 game inside a 1 px border, at the bottom.</summary>
+        public static (int X, int Y, int W, int H) GameArea(int shareW, int shareH)
+        {
+            if (Math.Abs(shareH / (double)shareW - 9.0 / 16) <= 0.005 || shareW <= 2) return (0, 0, shareW, shareH);
+            int w = shareW - 2, h = (int)Math.Round(w * 9.0 / 16);
+            return h + 1 <= shareH ? (1, shareH - h - 1, w, h) : (0, 0, shareW, shareH);
+        }
+
         public static double BearingOf(float centreX) => Math.Atan((centreX - 800) / FocalPixels) * 180 / Math.PI;
 
         public static double MetersOf(float height) => MetersOf(height, SightSetup.Yolo4);

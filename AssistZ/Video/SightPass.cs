@@ -120,23 +120,9 @@ namespace AssistZ.Video
         /// <summary>Copies the frame, which the caller closes, then runs the pass in the background.</summary>
         public Task StartAsync(VideoFrame frame)
         {
-            // A shared window comes with its title bar and borders (1602 x 938 for a 1600 x 900 game), and the rules are in the game picture's pixels. A 16:9 share is taken as all game. Other shapes: the game is assumed 16:9 inside a 1 px border.
-            int shareW = frame.DisplayWidth, shareH = frame.DisplayHeight, sx = 0, sy = 0, w = shareW, h = shareH;
-            if (Math.Abs(shareH / (double)shareW - 9.0 / 16) > 0.005 && shareW > 2)
-            {
-                w = shareW - 2;
-                h = (int)Math.Round(w * 9.0 / 16);
-                if (h + 1 <= shareH)
-                {
-                    sx = 1;
-                    sy = shareH - h - 1;
-                }
-                else
-                {
-                    w = shareW;
-                    h = shareH;
-                }
-            }
+            // The rules are in the game picture's pixels, not the shared window's.
+            int shareW = frame.DisplayWidth, shareH = frame.DisplayHeight;
+            var (sx, sy, w, h) = SightRules.GameArea(shareW, shareH);
             _share = $"{shareW}x{shareH}";
             if (_canvas == null || w != _width || h != _height)
             {
