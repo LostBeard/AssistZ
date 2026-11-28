@@ -27,6 +27,8 @@ namespace AssistZ.Services
         StereoAnalyzer? _analyzer;
         VideoPreview? _video;
         YawTracker? _yaw;
+        /// <summary>Lab only (?lab=1): the ground's vertical slide each frame, to learn whether the player is moving (MotionMeter).</summary>
+        MotionMeter? _motion;
         readonly YawGate _yawGate = new();
         // Recording source: the element playing the file and its object URL, released on stop.
         HTMLVideoElement? _player;
@@ -261,6 +263,7 @@ namespace AssistZ.Services
             _analyzer = new StereoAnalyzer(accelerator) { SpectralEnabled = SpectralEnabled };
             _video = new VideoPreview(accelerator, _js, previewCanvasId);
             _yaw = new YawTracker(accelerator) { LogBigShifts = LabLogging };
+            if (LabLogging) _motion = new MotionMeter(accelerator);
             if (Sight != null) await Sight.LoadAsync();
             LastYaw = null;
             YawRatePixels = 0;
@@ -344,6 +347,8 @@ namespace AssistZ.Services
             _video = null;
             _yaw?.Dispose();
             _yaw = null;
+            _motion?.Dispose();
+            _motion = null;
             if (_player != null)
             {
                 _player.Pause();
@@ -424,6 +429,8 @@ namespace AssistZ.Services
             }
             if (LabLogging)
                 Console.WriteLine($"[AssistZ] yaw utc={DateTime.UtcNow:HH:mm:ss.fff} ts={frameSeconds:0.000} shift={y.ShiftPixels:0.00} score={y.Score:0.000}");
+            if (_motion != null && await _motion.MeasureAsync(_video.Preview, frameSeconds) is MotionSample m)
+                Console.WriteLine($"[AssistZ] motion utc={DateTime.UtcNow:HH:mm:ss.fff} ts={frameSeconds:0.000} dy={m.ShiftPixels:0} score={m.Score:0.0000} yaw={y.ShiftPixels:0.0}");
         }
 
         async Task AudioLoopAsync(MediaStreamTrack track, CancellationToken ct)
