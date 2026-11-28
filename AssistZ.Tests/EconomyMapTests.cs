@@ -128,6 +128,20 @@ namespace AssistZ.Tests
             Assert.Single(ev, e => EconomyMap.EventKinds.First(k => k.Name == "Vehicles").Match(e.Event));
         }
 
+        [Fact]
+        public void Tiers_LimitWhereTaggedItemsSpawn()
+        {
+            var types = EconomyMap.ParseTypes(Types.Replace("</types>", "<type name='Tier3Gun'><category name='tools'/><usage name='Industrial'/><value name='Tier3'/><value name='Tier4'/></type></types>"));
+            var m = new EconomyMap("test", EconomyMap.ParsePositions(Pos), EconomyMap.ParseProtos(Proto), types);
+            Assert.Equal(0b1100, EconomyMap.TierMask(m.Items["Tier3Gun"]));
+            Assert.Equal(0, EconomyMap.TierMask(m.Items["CarBattery"]));                 // no value tags: any tier
+            Assert.Equal(2, m.WhereToFind(m.Items["Tier3Gun"]).Count);                    // tiers not loaded: no limit yet
+            m.WithTiers(new byte[] { 0b0001, 0b0100, 0b0100 });                            // shed in Tier1, barracks and shed in Tier3
+            Assert.Equal(new[] { 900f }, m.WhereToFind(m.Items["Tier3Gun"]).Select(b => b.X));   // only the Tier3 shed
+            Assert.Equal(2, m.WhereToFind(m.Items["CarBattery"]).Count);                  // untagged: both sheds still
+            Assert.Throws<ArgumentException>(() => m.WithTiers(new byte[2]));
+        }
+
         // Bohemia's real Nasdara files, fetched as the app fetches them. Needs the network.
         [Fact]
         public async Task Nasdara_FromBohemiasRepo()

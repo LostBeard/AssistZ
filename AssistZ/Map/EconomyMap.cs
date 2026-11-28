@@ -16,7 +16,11 @@ namespace AssistZ.Map
     public readonly record struct EventSpawn(string Event, float X, float Z);
 
     /// <summary>An item as the economy spawns it: its category (tools, weapons, ...) and the usages it spawns in.</summary>
-    public sealed record ItemType(string Name, string? Category, IReadOnlySet<string> Usages);
+    /// <param name="Values">The loot tiers it spawns in (Tier1 to Tier4, Unique); empty = any tier.</param>
+    public sealed record ItemType(string Name, string? Category, IReadOnlySet<string> Usages, IReadOnlySet<string> Values)
+    {
+        public ItemType(string name, string? category, IReadOnlySet<string> usages) : this(name, category, usages, new HashSet<string>()) { }
+    }
 
     /// <summary>
     /// A map's loot, from the game's own Central Economy files, which Bohemia publishes per map (github.com/BohemiaInteractive/DayZ-Central-Economy, Arma and DayZ Public License Share Alike: attribution, non-commercial, DayZ and Arma only). The app fetches them at run time; the repo holds none (docs/PLAN.md, the map).
@@ -30,6 +34,31 @@ namespace AssistZ.Map
         public IReadOnlyDictionary<string, ItemType> Items { get; }
         public IReadOnlyList<ContaminatedZone> Zones { get; }
         public IReadOnlyList<EventSpawn> Events { get; private set; } = Array.Empty<EventSpawn>();
+
+        /// <summary>The loot tier names in their bit order in areaflags.map's value plane (cfglimitsdefinition.xml valueflags).</summary>
+        public static readonly string[] TierNames = { "Tier1", "Tier2", "Tier3", "Tier4", "Unique" };
+
+        /// <summary>An item's tiers as bits in that order; 0 = no value tags, so any tier.</summary>
+        public static byte TierMask(ItemType item)
+        {
+            byte m = 0;
+            for (int i = 0; i < TierNames.Length; i++)
+                if (item.Values.Contains(TierNames[i])) m |= (byte)(1 << i);
+            return m;
+        }
+
+        /// <summary>Each building's tier bits from areaflags.map (TierMap), in Buildings order; null until loaded.</summary>
+        public byte[]? BuildingTiers { get; private set; }
+
+        public EconomyMap WithTiers(byte[] tiers)
+        {
+            if (tiers.Length != Buildings.Count) throw new ArgumentException($"{tiers.Length} tiers for {Buildings.Count} buildings");
+            BuildingTiers = tiers;
+            return this;
+        }
+
+        /// <summary>The game's tier rule: an item with value tags spawns only where the area has one of them; an item without, anywhere.</summary>
+        public static bool InTier(byte areaTiers, byte itemMask) => itemMask == 0 || (areaTiers & itemMask) != 0;
 
         /// <summary>The map's event spawn places, set after loading (a map without the file has none).</summary>
         public EconomyMap WithEvents(IReadOnlyList<EventSpawn> events) { Events = events; return this; }
@@ -181,22 +210,23 @@ namespace AssistZ.Map
             var items = new Dictionary<string, ItemType>(StringComparer.OrdinalIgnoreCase);
             using var r = Reader(xml);
             string? name = null, category = null;
-            HashSet<string>? usages = null;
+            HashSet<string>? usages = null, values = null;
             while (r.Read())
             {
                 if (r.NodeType == XmlNodeType.Element)
                 {
                     if (r.Name == "type" && r.GetAttribute("name") is string n)
                     {
-                        name = n; category = null; usages = new(StringComparer.OrdinalIgnoreCase);
-                        if (r.IsEmptyElement) { items[name] = new ItemType(name, null, usages); name = null; }
+                        name = n; category = null; usages = new(StringComparer.OrdinalIgnoreCase); values = new(StringComparer.OrdinalIgnoreCase);
+                        if (r.IsEmptyElement) { items[name] = new ItemType(name, null, usages, values); name = null; }
                     }
                     else if (name != null && r.Name == "category") category = r.GetAttribute("name");
                     else if (name != null && r.Name == "usage" && r.GetAttribute("name") is string u) usages!.Add(u);
+                    else if (name != null && r.Name == "value" && r.GetAttribute("name") is string v) values!.Add(v);
                 }
                 else if (r.NodeType == XmlNodeType.EndElement && r.Name == "type" && name != null)
                 {
-                    items[name] = new ItemType(name, category, usages!);
+                    items[name] = new ItemType(name, category, usages!, values!);
                     name = null;
                 }
             }
@@ -217,9 +247,12 @@ namespace AssistZ.Map
         {
             var hits = new List<LootBuilding>();
             bool zoneItem = item.Usages.Contains(ContaminatedUsage);
-            foreach (var b in Buildings)
+            byte mask = TierMask(item);
+            for (int i = 0; i < Buildings.Count; i++)
             {
+                var b = Buildings[i];
                 if (!Protos.TryGetValue(b.Type, out var p)) continue;
+                if (BuildingTiers != null && !InTier(BuildingTiers[i], mask)) continue;
                 // Inside a zone a building also counts as ContaminatedArea, the usage the game gives it there.
                 if (CanHold(p, item) || (zoneItem && item.Category != null && p.Categories.Contains(item.Category) && InZone(b.X, b.Z))) hits.Add(b);
             }
