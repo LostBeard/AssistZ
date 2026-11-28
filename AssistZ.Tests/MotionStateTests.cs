@@ -32,6 +32,18 @@ namespace AssistZ.Tests
         }
 
         [Fact]
+        public void Kick_IsAVerticalJumpAroundTheShot()
+        {
+            var m = new MotionState();
+            for (int i = 0; i < 30; i++) m.Add(T0.AddSeconds(i / 30.0), 0.999f, 0);
+            Assert.False(m.Kicked(T0.AddSeconds(0.5)));                  // enemy shot while aiming: the view stays put
+            m.Add(T0.AddSeconds(1.2), 0.99f, -7);                        // own shot: a 7 px kick
+            Assert.True(m.Kicked(T0.AddSeconds(0.9)));                   // 0.3 s after the sound: inside the window
+            Assert.False(m.Kicked(T0.AddSeconds(0.5)));                  // 0.7 s before it: outside
+            Assert.Null(new MotionState().Kicked(T0));                   // no video
+        }
+
+        [Fact]
         public void OwnSteps_NeedsAllFourAndMovement()
         {
             Assert.True(MotionState.OwnSteps("gunshot", "footsteps", 0.2f, 2, true, 10));

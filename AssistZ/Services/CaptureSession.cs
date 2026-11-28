@@ -440,7 +440,7 @@ namespace AssistZ.Services
                 Console.WriteLine($"[AssistZ] yaw utc={DateTime.UtcNow:HH:mm:ss.fff} ts={frameSeconds:0.000} shift={y.ShiftPixels:0.00} score={y.Score:0.000}");
             if (_motion != null && await _motion.MeasureAsync(_video.Preview, frameSeconds) is MotionSample m)
             {
-                Motion.Add(DateTime.UtcNow, m.Score);
+                Motion.Add(DateTime.UtcNow, m.Score, m.ShiftPixels);
                 if (LabLogging) Console.WriteLine($"[AssistZ] motion utc={DateTime.UtcNow:HH:mm:ss.fff} ts={frameSeconds:0.000} dy={m.ShiftPixels:0} score={m.Score:0.0000} yaw={y.ShiftPixels:0.0}");
             }
         }
@@ -610,7 +610,8 @@ namespace AssistZ.Services
                 // The rifle check (RiflePass) when it runs; otherwise the detector's wide boxes (D-FINE-S only).
                 DateTime[]? rifleUp = Rifle?.RifleUpTimes() ?? Sight?.RifleUpTimes();
                 double shotCentre = Rifle != null ? SightRules.RifleShotCentre : SoundMarks.OwnMaxAzimuth;
-                if (rifleUp != null && i >= 0 && SightRules.OwnShot(label, ev.AzimuthDegrees, ev.Time, rifleUp, shotCentre))
+                // And the view kicked (MotionState.Kicked): with the rifle up and no kick, 67 of 67 enemy shots were taken as the player's (live, 2026-11-28).
+                if (rifleUp != null && i >= 0 && SightRules.OwnShot(label, ev.AzimuthDegrees, ev.Time, rifleUp, shotCentre) && Motion.Kicked(ev.Time) == true)
                 {
                     Console.WriteLine($"[AssistZ] ownshot end={ev.EndSample} was={label}");
                     label = "own shot";

@@ -880,13 +880,13 @@
 	}
 
 	// -Rifle in any other mode: a loaded rifle in hands once, so the driver can aim while the mode's shooters fire (the own-shot rule's cost scene, docs/PLAN.md). Invulnerable, as mode 32.
-	protected bool m_AzArmed;
+	protected bool m_AzRifleArmed;
 
 	protected void AzArmOnce(PlayerBase player)
 	{
-		if (m_AzArmed || m_AzBeaconWarmup < AZ_BEACON_WARMUP)
+		if (m_AzRifleArmed || m_AzBeaconWarmup < AZ_BEACON_WARMUP)
 			return;
-		m_AzArmed = true;
+		m_AzRifleArmed = true;
 		player.SetAllowDamage(false);
 		Weapon_Base rifle = Weapon_Base.Cast(player.GetHumanInventory().CreateInHands(AZ_LAB_RIFLE));
 		if (rifle)

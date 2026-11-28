@@ -37,13 +37,28 @@ $modArg = @()
 $mods = @()
 if ($Expansion) {
     $ws = Join-Path $DayZ "!Workshop"
-    # Expansion Core requires Dabs Framework (CfgPatches DF_Scripts): a missing addon is a modal "Addon ... requires
-    # addon ..." popup on TJ's screen (2026-11-03), so find the mod that provides it before starting anything.
-    $dabs = Get-ChildItem $ws -Directory | Where-Object { $_.Name -match "dabs" } | Select-Object -First 1
-    if (-not $dabs) { throw "Dabs Framework (DF_Scripts, required by DayZ-Expansion-Core) not found in $ws - subscribe to 'Dabs Framework' on the Workshop" }
-    foreach ($m in "@CF", $dabs.Name, "@DayZ-Expansion-Core", "@DayZ-Expansion-AI") {
-        if (-not (Test-Path (Join-Path $ws $m))) { throw "$m not found in $ws (subscribe on the Workshop)" }
-        $mods += (Join-Path $ws $m)
+    if (Test-Path $ws) {
+        # Expansion Core requires Dabs Framework (CfgPatches DF_Scripts): a missing addon is a modal "Addon ... requires
+        # addon ..." popup on TJ's screen (2026-11-03), so find the mod that provides it before starting anything.
+        $dabs = Get-ChildItem $ws -Directory | Where-Object { $_.Name -match "dabs" } | Select-Object -First 1
+        if (-not $dabs) { throw "Dabs Framework (DF_Scripts, required by DayZ-Expansion-Core) not found in $ws - subscribe to 'Dabs Framework' on the Workshop" }
+        foreach ($m in "@CF", $dabs.Name, "@DayZ-Expansion-Core", "@DayZ-Expansion-AI") {
+            if (-not (Test-Path (Join-Path $ws $m))) { throw "$m not found in $ws (subscribe on the Workshop)" }
+            $mods += (Join-Path $ws $m)
+        }
+    }
+    else {
+        # No !Workshop (the DayZ launcher makes it; a fresh install has none, 2026-11-28): Steam's own Workshop folder, each mod found by the name in its meta.cpp.
+        $content = Join-Path (Split-Path (Split-Path $DayZ -Parent) -Parent) "workshop\content\221100"
+        $byName = @{}
+        foreach ($d in Get-ChildItem $content -Directory -ErrorAction SilentlyContinue) {
+            $meta = Join-Path $d.FullName "meta.cpp"
+            if (Test-Path $meta) { $n = (Select-String -Path $meta -Pattern 'name\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value; if ($n) { $byName[$n] = $d.FullName } }
+        }
+        foreach ($m in "CF", "Dabs Framework", "DayZ-Expansion-Core", "DayZ-Expansion-AI") {
+            if (-not $byName.ContainsKey($m)) { throw "$m not found in $content or $ws (subscribe on the Workshop)" }
+            $mods += $byName[$m]
+        }
     }
 }
 if ($LabMod) {
