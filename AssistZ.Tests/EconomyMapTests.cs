@@ -111,6 +111,23 @@ namespace AssistZ.Tests
             Assert.Single(m.WhereToFind(m.Items["Gun2"]));                            // the barracks inside the zone takes weapons
         }
 
+        [Fact]
+        public void Events_ParseAndGroupIntoKinds()
+        {
+            var ev = EconomyMap.ParseEvents("""
+                <eventposdef>
+                    <event name="AmbientFox" />
+                    <event name="StaticHeliCrash"><pos x="2531.7" z="5604.9" /><pos x="3218.4" z="10732.8" /></event>
+                    <event name="VehicleTruck01"><pos x="10" z="20" a="90" /></event>
+                </eventposdef>
+                """);
+            Assert.Equal(3, ev.Count);
+            Assert.Equal(new EventSpawn("StaticHeliCrash", 2531.7f, 5604.9f), ev[0]);
+            var heli = EconomyMap.EventKinds.First(k => k.Name == "Heli crashes");
+            Assert.Equal(2, ev.Count(e => heli.Match(e.Event)));
+            Assert.Single(ev, e => EconomyMap.EventKinds.First(k => k.Name == "Vehicles").Match(e.Event));
+        }
+
         // Bohemia's real Nasdara files, fetched as the app fetches them. Needs the network.
         [Fact]
         public async Task Nasdara_FromBohemiasRepo()
@@ -124,6 +141,7 @@ namespace AssistZ.Tests
             Assert.True(batteries.Count > 10, $"{batteries.Count} places for a car battery");
             Assert.All(batteries, b => Assert.True(EconomyMap.CanHold(m.Protos[b.Type], m.Items["CarBattery"])));
             Assert.NotEmpty(m.Zones);
+            Assert.Contains(m.Events, e => e.Event == "StaticHeliCrash");
             Assert.NotEmpty(m.WhereToFind(m.Items["M4A1"]));                         // usage ContaminatedArea: found only through the zones
         }
     }

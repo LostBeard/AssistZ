@@ -318,3 +318,10 @@ body.pip .hud { border: 0; border-radius: 0; background: transparent; height: 10
 .map-near { stroke: #4dd0e1; stroke-width: 3; }
 .map-zone { fill: rgba(170, 255, 60, 0.18); stroke: rgba(170, 255, 60, 0.7); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .u-zone { background: rgba(170, 255, 60, 0.6); }
+.map-event { stroke: #0d1117; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map-toggle { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.e-heli { fill: #ffffff; background: #ffffff; }
+.e-convoy { fill: #ff4d4d; background: #ff4d4d; }
+.e-police { fill: #4d79ff; background: #4d79ff; }
+.e-locked { fill: #c77dff; background: #c77dff; }
+.e-vehicle { fill: #00e5ff; background: #00e5ff; }

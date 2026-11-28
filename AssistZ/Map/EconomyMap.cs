@@ -12,6 +12,9 @@ namespace AssistZ.Map
     /// <summary>A static contaminated (gas) zone from cfgeffectarea.json: centre and radius in world metres. A danger area, and where "ContaminatedArea" loot spawns.</summary>
     public readonly record struct ContaminatedZone(string Name, float X, float Z, float Radius);
 
+    /// <summary>A place an event can spawn (cfgeventspawns.xml): heli crashes, convoys, police cars, locked containers, vehicles.</summary>
+    public readonly record struct EventSpawn(string Event, float X, float Z);
+
     /// <summary>An item as the economy spawns it: its category (tools, weapons, ...) and the usages it spawns in.</summary>
     public sealed record ItemType(string Name, string? Category, IReadOnlySet<string> Usages);
 
@@ -26,6 +29,35 @@ namespace AssistZ.Map
         public IReadOnlyDictionary<string, BuildingProto> Protos { get; }
         public IReadOnlyDictionary<string, ItemType> Items { get; }
         public IReadOnlyList<ContaminatedZone> Zones { get; }
+        public IReadOnlyList<EventSpawn> Events { get; private set; } = Array.Empty<EventSpawn>();
+
+        /// <summary>The map's event spawn places, set after loading (a map without the file has none).</summary>
+        public EconomyMap WithEvents(IReadOnlyList<EventSpawn> events) { Events = events; return this; }
+
+        /// <summary>cfgeventspawns.xml: &lt;event name&gt; with &lt;pos x z/&gt; children.</summary>
+        public static List<EventSpawn> ParseEvents(string xml)
+        {
+            var list = new List<EventSpawn>();
+            using var r = Reader(xml);
+            string? ev = null;
+            while (r.Read())
+            {
+                if (r.NodeType == XmlNodeType.Element && r.Name == "event") ev = r.GetAttribute("name");
+                else if (r.NodeType == XmlNodeType.Element && r.Name == "pos" && ev != null && r.GetAttribute("x") is string x && r.GetAttribute("z") is string z)
+                    list.Add(new EventSpawn(ev, float.Parse(x, CultureInfo.InvariantCulture), float.Parse(z, CultureInfo.InvariantCulture)));
+            }
+            return list;
+        }
+
+        /// <summary>The kinds of event a player looks for, by the event names that make them up.</summary>
+        public static readonly (string Name, string Class, Func<string, bool> Match)[] EventKinds =
+        {
+            ("Heli crashes", "e-heli", e => e.StartsWith("StaticHeliCrash", StringComparison.OrdinalIgnoreCase)),
+            ("Military convoys", "e-convoy", e => e.Equals("StaticMilitaryConvoy", StringComparison.OrdinalIgnoreCase)),
+            ("Police cars", "e-police", e => e.Equals("StaticPoliceCar", StringComparison.OrdinalIgnoreCase)),
+            ("Locked containers", "e-locked", e => e.Equals("StaticContainerLocked", StringComparison.OrdinalIgnoreCase)),
+            ("Vehicles", "e-vehicle", e => e.StartsWith("Vehicle", StringComparison.OrdinalIgnoreCase)),
+        };
 
         public EconomyMap(string mapName, IReadOnlyList<LootBuilding> buildings, IReadOnlyDictionary<string, BuildingProto> protos, IReadOnlyDictionary<string, ItemType> items, IReadOnlyList<ContaminatedZone>? zones = null)
         {
@@ -86,7 +118,10 @@ namespace AssistZ.Map
             List<ContaminatedZone> zoneList;
             try { zoneList = ParseZones(await zones); }
             catch (HttpRequestException) { zoneList = new(); }   // a map without the file has no static zones
-            return new EconomyMap(mapName, ParsePositions(await pos), ParseProtos(await proto), ParseTypes(await types), zoneList);
+            var map = new EconomyMap(mapName, ParsePositions(await pos), ParseProtos(await proto), ParseTypes(await types), zoneList);
+            try { map.WithEvents(ParseEvents(await http.GetStringAsync(folder + "cfgeventspawns.xml", ct))); }
+            catch (HttpRequestException) { }   // no event places on this map
+            return map;
         }
 
         static XmlReader Reader(string xml) => XmlReader.Create(new StringReader(xml), new XmlReaderSettings { IgnoreComments = true, DtdProcessing = DtdProcessing.Ignore });

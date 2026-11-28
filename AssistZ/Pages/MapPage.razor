@@ -39,6 +39,17 @@
                 <circle cx="@F(zone.X)" cy="@F(-zone.Z)" r="@F(zone.Radius)" class="map-zone"><title>Contaminated zone @zone.Name</title></circle>
             }
             <MapBuildings Map="_map" Radius="@((float)(2.5 * _span / 800))" />
+            @foreach (var (name, cls, match) in EconomyMap.EventKinds)
+            {
+                if (!_shownEvents.Contains(name)) continue;
+                foreach (var e in _map.Events)
+                {
+                    if (match(e.Event))
+                    {
+                        <rect x="@F(e.X - 5 * _span / 800)" y="@F(-e.Z - 5 * _span / 800)" width="@F(10 * _span / 800)" height="@F(10 * _span / 800)" class="map-event @cls"><title>@e.Event</title></rect>
+                    }
+                }
+            }
             <MapHits Hits="_hits" Radius="@((float)(5 * _span / 800))" />
             @if (_waypoint != null)
             {
@@ -50,6 +61,10 @@
             }
         </svg>
         <div class="map-legend">
+            @foreach (var (name, cls, match) in EconomyMap.EventKinds)
+            {
+                <label class="map-toggle"><input type="checkbox" checked="@_shownEvents.Contains(name)" @onchange="e => ToggleEvent(name, (bool)e.Value!)" /><i class="@cls"></i>@name (@_map.Events.Count(ev => match(ev.Event)))</label>
+            }
             @foreach (var (cls, name) in Legend)
             {
                 <span><i class="@cls"></i>@name</span>
@@ -64,6 +79,9 @@
     EconomyMap? _map;
     ItemType? _item;
     List<ItemType> _matches = new();
+    readonly HashSet<string> _shownEvents = new() { "Heli crashes" };
+
+    void ToggleEvent(string name, bool on) { if (on) _shownEvents.Add(name); else _shownEvents.Remove(name); }
     List<LootBuilding> _hits = new();
     /// <summary>The ten nearest to the waypoint, ringed larger.</summary>
     List<LootBuilding> _nearest = new();
