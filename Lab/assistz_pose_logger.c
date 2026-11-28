@@ -897,6 +897,7 @@
 
 	// Mode 32: the character alone makes the noise. Invulnerable, with a loaded rifle in hands; Lab/harness/drive_own.py walks, runs, crawls and fires it and logs when. Anything that pings is the player's own.
 	protected bool m_AzOwnArmed;
+	protected vector m_AzOwnHome;
 
 	protected void AzOwnSoundsTick(PlayerBase player, float dt)
 	{
@@ -907,8 +908,18 @@
 		}
 		player.SetAllowDamage(false);
 		if (m_AzOwnArmed)
+		{
+			// As mode 34: the driver cannot steer, and a live run swam into the sea, where the rifle goes down and nothing fires (2026-11-28). Back home on water at once.
+			vector ownAt = player.GetPosition();
+			if (GetGame().SurfaceIsSea(ownAt[0], ownAt[2]) || GetGame().SurfaceIsPond(ownAt[0], ownAt[2]))
+			{
+				player.SetPosition(m_AzOwnHome);
+				AzWorldLog("home", 0, m_AzOwnHome);
+			}
 			return;
+		}
 		m_AzOwnArmed = true;
+		m_AzOwnHome = player.GetPosition();
 		// -Hour, as mode 34: rifle frames for video were all dusk or night without it (2026-11-28).
 		if (AZ_LAB_HOUR >= 0)
 		{
