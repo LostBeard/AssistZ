@@ -35,6 +35,11 @@
     {
         <svg class="map-svg" viewBox="@ViewBox" @onwheel="Wheel" @onwheel:preventDefault @onmousedown="Down" @onmousemove="Move" @onmouseup="Up" @onmouseleave="Up" @onclick="Click" @ref="_svg">
             <rect x="0" y="@F(-World)" width="@F(World)" height="@F(World)" class="map-ground" />
+            @if (_satellite is (string href, float size) && _showSatellite)
+            {
+                @* The game's own satellite texture, north up, covering 0 to worldSize on both axes (wwwroot/maps/NOTICE.md). *@
+                <image href="@href" x="0" y="@F(-size)" width="@F(size)" height="@F(size)" preserveAspectRatio="none" class="map-satellite" />
+            }
             @foreach (var zone in _map.Zones)
             {
                 <circle cx="@F(zone.X)" cy="@F(-zone.Z)" r="@F(zone.Radius)" class="map-zone"><title>Contaminated zone @zone.Name</title></circle>
@@ -62,6 +67,10 @@
             }
         </svg>
         <div class="map-legend">
+            @if (_satellite != null)
+            {
+                <label class="map-toggle"><input type="checkbox" checked="@_showSatellite" @onchange="e => _showSatellite = (bool)e.Value!" />Satellite</label>
+            }
             @foreach (var (name, cls, match) in EconomyMap.EventKinds)
             {
                 <label class="map-toggle"><input type="checkbox" checked="@_shownEvents.Contains(name)" @onchange="e => ToggleEvent(name, (bool)e.Value!)" /><i class="@cls"></i>@name (@_map.Events.Count(ev => match(ev.Event)))</label>
@@ -81,6 +90,21 @@
     ItemType? _item;
     List<ItemType> _matches = new();
     readonly HashSet<string> _shownEvents = new() { "Heli crashes" };
+    /// <summary>The map's satellite image and world size from wwwroot/maps/maps.json; null when there is none (the game assets can be removed in one step, docs/PLAN.md).</summary>
+    (string Href, float Size)? _satellite;
+    bool _showSatellite = true;
+
+    async Task LoadSatelliteAsync()
+    {
+        _satellite = null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(await Http.GetStringAsync("maps/maps.json"));
+            if (doc.RootElement.TryGetProperty(MapName, out var e))
+                _satellite = (e.GetProperty("satellite").GetString()!, e.GetProperty("worldSize").GetSingle());
+        }
+        catch (Exception) { }   // no maps.json, or no entry: dots on dark, as before
+    }
 
     void ToggleEvent(string name, bool on) { if (on) _shownEvents.Add(name); else _shownEvents.Remove(name); }
     List<LootBuilding> _hits = new();
@@ -111,6 +135,7 @@
         try
         {
             _map = await EconomyMap.LoadAsync(Http, MapName);
+            await LoadSatelliteAsync();
             double w = World;
             _cx = w / 2; _cz = w / 2; _span = w; _scale = 1;
             _status = $"{_map.Buildings.Count} lootable buildings, {_map.Items.Count} items; loading loot tiers";

@@ -325,3 +325,4 @@ body.pip .hud { border: 0; border-radius: 0; background: transparent; height: 10
 .e-police { fill: #4d79ff; background: #4d79ff; }
 .e-locked { fill: #c77dff; background: #c77dff; }
 .e-vehicle { fill: #00e5ff; background: #00e5ff; }
+.map-satellite { opacity: 0.85; }
