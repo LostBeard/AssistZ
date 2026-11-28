@@ -46,6 +46,18 @@ for aiming in (True, False):
         own = sum(any(n == "own shot" for n in r[2]) for r in heard)
         gun = sum(any(n in ("gunshot", "automatic fire") for n in r[2]) for r in heard)
         print(f"{'aiming ' if aiming else 'lowered'} {lo:>3}-{hi:<3} deg: shots {len(g):>4}, with a name near {len(heard):>4}, named own {own:>3}, named gunfire {gun:>3}")
+# Counted by where the APP hears each sound (its az=), not by truth: stereo has no front or back, so a shooter behind is heard ahead, and the first
+# run's limit by truth read 0 of 0 while 67 enemy shots were renamed (2026-11-28). The player never fires here, so every "own shot" is a real shot lost.
+heard_centre = own_named = 0
+for l in open(live + "/console.txt", encoding="utf-8"):
+    m = re.search(r"label utc=\S+ end=\d+ label=(.+?) raw=.* az=(-?[\d.]+)", l)
+    if not m or m[1] not in ("gunshot", "automatic fire", "own shot") or abs(float(m[2])) >= CENTRE:
+        continue
+    t = dt.datetime.fromisoformat(l.split(" ")[0]).replace(tzinfo=None) - dt.timedelta(seconds=1.0)
+    if any(a <= t <= b for a, b in aims):
+        heard_centre += 1
+        own_named += m[1] == "own shot"
+print(f"LIMIT gunfire heard within {CENTRE:.0f} deg of centre while aiming named own: {own_named}/{heard_centre} = {100 * own_named / max(heard_centre, 1):.1f}% (at most 2%): {'PASS' if heard_centre and own_named <= 0.02 * heard_centre else 'FAIL'}")
 inside = [r for r in rows if r[1] and r[0] < CENTRE and r[2]]
 lost = sum(any(n == "own shot" for n in r[2]) for r in inside)
 print(f"LIMIT real shots within {CENTRE:.0f} deg while aiming called own: {lost}/{len(inside)} = {100 * lost / max(len(inside), 1):.1f}% (at most 10%): {'PASS' if lost <= 0.10 * len(inside) else 'FAIL'}")
