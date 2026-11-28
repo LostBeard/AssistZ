@@ -37,6 +37,28 @@ namespace AssistZ.Video
         /// <summary>A person standing or walking is 2 to 3 times taller than wide. Live, every false box from the player's own raised rifle at the centre was wider than tall (59 of 59, width over height 1.24 to 1.9; 2026-11-27). On the lab's runs, dropping boxes wider than tall cost no 10-30 m sighting and changed no false one; only 0-10 m frames, where sound names an attacker.</summary>
         public static bool Standing(SightBox b) => b.W <= b.H;
 
+        /// <summary>The player's own rifle raised, in first person: a box wider than tall, centred near the middle of the picture. Offline on the first live run with the rifle up (`live_s3tiles`): 53 of 60 passes in the fire phase, 1 outside it (as the rifle came down). Before any confidence bar: these are the boxes the rules drop.</summary>
+        public static bool RifleUp(IEnumerable<SightBox> boxes)
+        {
+            foreach (var b in boxes)
+                if (b.Confidence >= 0.5f && b.W > b.H && b.X + b.W / 2 is >= 500 and <= 1100) return true;
+            return false;
+        }
+
+        /// <summary>How near in time a pass with the rifle up must be to the sound.</summary>
+        public static readonly TimeSpan RifleWindow = TimeSpan.FromSeconds(1.5);
+
+        /// <summary>
+        /// A gunshot from straight ahead while the player's rifle is up is the player's own (docs/PLAN.md, own shots from video). Live, own rifle shots were still named gunshot 2, 12 and 27 times of about 50 a run; offline, 12 of 13 had the rifle up within 1.5 s. Only within <paramref name="centreDegrees"/> of centre, so another player's shot from the side is never taken.
+        /// </summary>
+        public static bool OwnShot(string? label, double azimuthDegrees, DateTime soundUtc, IEnumerable<DateTime> rifleUpUtc, double centreDegrees)
+        {
+            if (label is not ("gunshot" or "automatic fire") || Math.Abs(azimuthDegrees) >= centreDegrees) return false;
+            foreach (var t in rifleUpUtc)
+                if ((t - soundUtc).Duration() <= RifleWindow) return true;
+            return false;
+        }
+
         public static bool Keep(SightBox b, SightSetup setup) =>
             Standing(b) && b.Y + b.H < ArmsReach && (b.Kind == "full" ? b.Confidence >= setup.FullBar : b.Confidence >= setup.TileBar && Math.Abs(b.Y - TileTop) >= 2);
 

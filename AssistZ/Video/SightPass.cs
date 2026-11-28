@@ -58,6 +58,24 @@ namespace AssistZ.Video
         }
 
         public bool Loaded => _yolo != null || _detr != null;
+
+        readonly Queue<DateTime> _rifleUp = new();
+        readonly object _rifleLock = new();
+
+        void RememberRifle(DateTime utc)
+        {
+            lock (_rifleLock)
+            {
+                _rifleUp.Enqueue(utc);
+                while (_rifleUp.Count > 0 && utc - _rifleUp.Peek() > TimeSpan.FromSeconds(10)) _rifleUp.Dequeue();
+            }
+        }
+
+        /// <summary>When passes in the last 10 s saw the player's own rifle up (<see cref="SightRules.RifleUp"/>).</summary>
+        public DateTime[] RifleUpTimes()
+        {
+            lock (_rifleLock) return _rifleUp.ToArray();
+        }
         string CaptureStatus => (_detr?.CaptureStatus ?? _yolo?.CaptureStatus ?? "none").Replace(' ', '_');
         public long Passes { get; private set; }
 
@@ -174,11 +192,13 @@ namespace AssistZ.Video
                     }
                 }
                 var seen = _tracker.Update(_clock.Elapsed.TotalSeconds, boxes);
+                bool rifle = SightRules.RifleUp(boxes);
+                if (rifle) RememberRifle(DateTime.UtcNow);
                 Passes++;
                 var culture = CultureInfo.InvariantCulture;
                 // Bearing, metres, confidence, then the box in 1600 x 900 pixels, so a false sighting can be placed on the picture afterwards.
                 string list = string.Join(";", seen.Select(s => string.Create(culture, $"{s.BearingDegrees:0.0}:{s.Meters:0}:{s.Confidence:0.00}:{s.X:0}:{s.Y:0}:{s.W:0}:{s.H:0}")));
-                Console.WriteLine(string.Create(culture, $"[AssistZ] sight utc={DateTime.UtcNow:HH:mm:ss.fff} frame={_width}x{_height} share={_share} since={sinceLast} ms={total.Elapsed.TotalMilliseconds:0.0} gate={gateMs:0.0} inventory={(inventory ? 1 : 0)} boxes={boxes.Count} seen={list} capture={CaptureStatus}"));
+                Console.WriteLine(string.Create(culture, $"[AssistZ] sight utc={DateTime.UtcNow:HH:mm:ss.fff} frame={_width}x{_height} share={_share} since={sinceLast} ms={total.Elapsed.TotalMilliseconds:0.0} gate={gateMs:0.0} inventory={(inventory ? 1 : 0)} boxes={boxes.Count} seen={list} rifle={(rifle ? 1 : 0)} capture={CaptureStatus}"));
             }
             catch (Exception ex)
             {

@@ -587,6 +587,13 @@ namespace AssistZ.Services
                     }
                     if (Labeler.IsWorldEvent(label) || (gunfireYields && label is "gunshot" or "automatic fire")) label = burstWord;
                 }
+                // Video: a gunshot from straight ahead while the player's own rifle is up is the player's (SightRules.OwnShot). Only with video on.
+                if (Sight != null && i >= 0 && SightRules.OwnShot(label, ev.AzimuthDegrees, ev.Time, Sight.RifleUpTimes(), SoundMarks.OwnMaxAzimuth))
+                {
+                    Console.WriteLine($"[AssistZ] ownshot end={ev.EndSample} was={label}");
+                    label = "own shot";
+                    Events[i] = Events[i] with { Label = label, DistanceMeters = null, GunName = null, GunFamily = null };
+                }
                 // The open-set veto, on the final names: the burst vote counts the names as the probe gave them, as Lab/veto_cv.py did.
                 for (int k = Events.Count - 1; k >= 0 && k >= Events.Count - 64; k--)
                 {

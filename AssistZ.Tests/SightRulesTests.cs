@@ -58,6 +58,30 @@ namespace AssistZ.Tests
             Assert.Equal(kept, SightRules.Keep(new SightBox("tile1", x, y, w, h, 0.95f), SightSetup.DFineS));
 
         [Fact]
+        public void RifleUp_IsAWideBoxNearTheMiddle()
+        {
+            Assert.True(SightRules.RifleUp(new[] { new SightBox("tile1", 760, 530, 280, 224, 0.85f) }));    // as logged live
+            Assert.False(SightRules.RifleUp(new[] { new SightBox("tile1", 760, 500, 60, 150, 0.95f) }));    // a person
+            Assert.False(SightRules.RifleUp(new[] { new SightBox("tile0", 50, 530, 280, 224, 0.85f) }));    // wide, but at the edge
+            Assert.False(SightRules.RifleUp(new[] { new SightBox("tile1", 760, 530, 280, 224, 0.4f) }));    // too unsure
+            Assert.False(SightRules.RifleUp(System.Array.Empty<SightBox>()));
+        }
+
+        [Fact]
+        public void OwnShot_NeedsTheRifleUpAndTheSoundAtCentre()
+        {
+            var t = new System.DateTime(2026, 11, 27, 22, 47, 0, System.DateTimeKind.Utc);
+            var up = new[] { t.AddSeconds(1.2) };
+            Assert.True(SightRules.OwnShot("gunshot", 3, t, up, 10));
+            Assert.True(SightRules.OwnShot("automatic fire", -9.9, t, up, 10));
+            Assert.False(SightRules.OwnShot("gunshot", 10, t, up, 10));                     // from the side: someone else
+            Assert.False(SightRules.OwnShot("gunshot", 3, t, new[] { t.AddSeconds(1.6) }, 10));   // rifle seen too late
+            Assert.False(SightRules.OwnShot("gunshot", 3, t, new[] { t.AddSeconds(-1.6) }, 10));  // or too early
+            Assert.False(SightRules.OwnShot("gunshot", 3, t, System.Array.Empty<System.DateTime>(), 10));
+            Assert.False(SightRules.OwnShot("infected attack", 0, t, up, 10));               // only gunfire
+        }
+
+        [Fact]
         public void DFineS_NeedsAStrongerBoxAndHasItsOwnDistance()
         {
             Assert.Equal(1350 / 64.0, SightRules.MetersOf(64, SightSetup.DFineS), 6);
