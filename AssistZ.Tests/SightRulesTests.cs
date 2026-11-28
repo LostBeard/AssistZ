@@ -49,6 +49,14 @@ namespace AssistZ.Tests
             Assert.Equal(kept, SightRules.Keep(new SightBox("full", 700, y, 200, h, 0.95f), SightSetup.Yolo4));
         }
 
+        [Theory]
+        [InlineData(760f, 530f, 280f, 224f, false)]   // the player's own raised rifle, live: wider than tall
+        [InlineData(760f, 600f, 275f, 145f, false)]
+        [InlineData(760f, 500f, 60f, 150f, true)]     // a person at about 9 m
+        [InlineData(760f, 500f, 100f, 100f, true)]    // square still counts
+        public void WiderThanTall_IsNotAPerson(float x, float y, float w, float h, bool kept) =>
+            Assert.Equal(kept, SightRules.Keep(new SightBox("tile1", x, y, w, h, 0.95f), SightSetup.DFineS));
+
         [Fact]
         public void DFineS_NeedsAStrongerBoxAndHasItsOwnDistance()
         {

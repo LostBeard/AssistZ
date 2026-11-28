@@ -34,8 +34,11 @@ namespace AssistZ.Video
         /// <summary>A box reaching this row of the 900 high picture is at arm's length. Live in first person, the player's own arms and raised rifle were boxed as a person at 3-7 m (2026-11-27). On the lab's runs, dropping these cost no 10-30 m sighting and no false one changed; only 0-10 m frames, where sound names an attacker. Chosen on those runs; the next live run with a raised rifle tests it.</summary>
         public const float ArmsReach = 880f;
 
+        /// <summary>A person standing or walking is 2 to 3 times taller than wide. Live, every false box from the player's own raised rifle at the centre was wider than tall (59 of 59, width over height 1.24 to 1.9; 2026-11-27). On the lab's runs, dropping boxes wider than tall cost no 10-30 m sighting and changed no false one; only 0-10 m frames, where sound names an attacker.</summary>
+        public static bool Standing(SightBox b) => b.W <= b.H;
+
         public static bool Keep(SightBox b, SightSetup setup) =>
-            b.Y + b.H < ArmsReach && (b.Kind == "full" ? b.Confidence >= setup.FullBar : b.Confidence >= setup.TileBar && Math.Abs(b.Y - TileTop) >= 2);
+            Standing(b) && b.Y + b.H < ArmsReach && (b.Kind == "full" ? b.Confidence >= setup.FullBar : b.Confidence >= setup.TileBar && Math.Abs(b.Y - TileTop) >= 2);
 
         public static double BearingOf(float centreX) => Math.Atan((centreX - 800) / FocalPixels) * 180 / Math.PI;
 

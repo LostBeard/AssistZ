@@ -49,6 +49,20 @@ Lab mode 32 (the character alone with a rifle), the app on the real share picker
 - Next for video: D-FINE-N speed, fewer passes (whole frame and the middle tile), the bottom-edge rule; then fresh runs as written above.
 - **Fewer passes, scored on the 20 lab runs (D-FINE-S setup, arm's reach rule, `SEE_KINDS`):** all four passes 37 and 37 of 39 slots (still, moving); **three tiles, no whole frame: 36 and 36**, same false sightings, a quarter less GPU; whole frame and middle tile 36 and 35 (moving at the 90% limit); whole frame alone 23 and 28. The layout is chosen with the live speed of each, and D-FINE-N measured the same way, before the fresh runs.
 
+### Live speed runs, and the own rifle (2026-11-27, after TJ answered the firewall prompt)
+Lab mode 32 live, driver, ML 5.8.37, `Lab/live_sight.py` and `Lab/own_live_score.py`. `L:\AssistZLabWork\live_s3tiles`, `live_n4`.
+| Live | D-FINE-S, 4 passes (first run) | D-FINE-S, 3 tiles | D-FINE-N, 4 passes |
+|---|---|---|---|
+| ms a pass, median | 610 | 456 | 296 |
+| Passes a second (limit 2) | 1.60 | 1.99 | 2.00 (held by the 470 ms interval) |
+| CLAP ms beside it, median | 257 | 228 | 147 |
+| Sound windows skipped | 55 | 10 | 7 |
+| False sightings (no infected in this mode) | 23 passes | 53 passes, all in the fire phase | 0 |
+- **D-FINE-N fits beside the sound work.** It ran with D-FINE-S's bars, which were not chosen for it, so 0 false may also mean it sees less: its own bars come from the same 20 runs (still runs done, moving runs next).
+- **The arm's reach rule missed the raised rifle:** its boxes sat at the centre (x 760, y 530-610, 275 wide, 145-225 tall). **New rule, `SightRules.Standing`: a box wider than tall is not a person.** All 59 live false boxes were wider than tall (1.24 to 1.9); on the lab's 20 runs it cost no 10-30 m sighting and changed no false one (`SEE_ASPECT=1`). Chosen on that live run, so the next live run tests it.
+- **Own shots still ping.** Own rifle called gunshot, three live runs: 2 of 42, 12 of 53, 27 of 56 (the 2026-11-05 run: 14 of 45). The first run was luck. Own movement stays good: 0/77, 1/71, 1/191 named a threat.
+- **Video can fix own shots:** in first person a raised rifle is that wide box at the centre, every time. A gunshot from straight ahead while the rifle is up is the player's. To build: log "rifle up" from the boxes the rules now drop, and test against the driver's fire phase.
+
 ### The map (TJ, 2026-11-27)
 TJ's words: "there are at least 3 websites that draw the game maps in 3d, rocks, trees, roads, buildings, cars, everything with loot spawn locations and tons of other info so including assets with our app is doable ... https://opticsdayz.com/ https://nasdaramap.com/ https://3d.dayz.live/ what are the chances we could render the map in 3d in AssistZ? at the least we need a 2d map that can be used for things like loot searching, threat area labeling, waypoint setting, etc"
 And: test the new build on a live game before deploying.
