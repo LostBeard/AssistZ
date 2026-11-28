@@ -39,6 +39,16 @@ namespace AssistZ.Tests
         public void DFineS_HasItsOwnBars(string kind, float conf, bool kept) =>
             Assert.Equal(kept, SightRules.Keep(new SightBox(kind, 100, 400, 30, 60, conf), SightSetup.DFineS));
 
+        [Theory]
+        [InlineData(500f, 379f, true)]     // bottom at 879
+        [InlineData(500f, 380f, false)]    // bottom at 880: arm's length
+        [InlineData(400f, 600f, false)]    // the player's own arms and rifle, from the bottom edge
+        public void ArmsLength_IsNotASighting(float y, float h, bool kept)
+        {
+            Assert.Equal(kept, SightRules.Keep(new SightBox("full", 700, y, 200, h, 0.95f), SightSetup.DFineS));
+            Assert.Equal(kept, SightRules.Keep(new SightBox("full", 700, y, 200, h, 0.95f), SightSetup.Yolo4));
+        }
+
         [Fact]
         public void DFineS_NeedsAStrongerBoxAndHasItsOwnDistance()
         {

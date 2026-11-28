@@ -169,7 +169,8 @@ namespace AssistZ.Video
                 var seen = _tracker.Update(_clock.Elapsed.TotalSeconds, boxes);
                 Passes++;
                 var culture = CultureInfo.InvariantCulture;
-                string list = string.Join(";", seen.Select(s => string.Create(culture, $"{s.BearingDegrees:0.0}:{s.Meters:0}:{s.Confidence:0.00}")));
+                // Bearing, metres, confidence, then the box in 1600 x 900 pixels, so a false sighting can be placed on the picture afterwards.
+                string list = string.Join(";", seen.Select(s => string.Create(culture, $"{s.BearingDegrees:0.0}:{s.Meters:0}:{s.Confidence:0.00}:{s.X:0}:{s.Y:0}:{s.W:0}:{s.H:0}")));
                 Console.WriteLine(string.Create(culture, $"[AssistZ] sight utc={DateTime.UtcNow:HH:mm:ss.fff} frame={_width}x{_height} share={_share} since={sinceLast} ms={total.Elapsed.TotalMilliseconds:0.0} gate={gateMs:0.0} inventory={(inventory ? 1 : 0)} boxes={boxes.Count} seen={list} capture={CaptureStatus}"));
             }
             catch (Exception ex)
