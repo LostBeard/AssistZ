@@ -27,8 +27,9 @@ namespace AssistZ.Services
         StereoAnalyzer? _analyzer;
         VideoPreview? _video;
         YawTracker? _yaw;
-        /// <summary>Lab only (?lab=1): the ground's vertical slide each frame, to learn whether the player is moving (MotionMeter).</summary>
+        /// <summary>The lower picture's change each frame (MotionMeter), so the session knows whether the player is moving (MotionState).</summary>
         MotionMeter? _motion;
+        public MotionState Motion { get; } = new();
         readonly YawGate _yawGate = new();
         // Recording source: the element playing the file and its object URL, released on stop.
         HTMLVideoElement? _player;
@@ -263,7 +264,7 @@ namespace AssistZ.Services
             _analyzer = new StereoAnalyzer(accelerator) { SpectralEnabled = SpectralEnabled };
             _video = new VideoPreview(accelerator, _js, previewCanvasId);
             _yaw = new YawTracker(accelerator) { LogBigShifts = LabLogging };
-            if (LabLogging) _motion = new MotionMeter(accelerator);
+            _motion = new MotionMeter(accelerator);
             if (Sight != null) await Sight.LoadAsync();
             LastYaw = null;
             YawRatePixels = 0;
@@ -430,7 +431,10 @@ namespace AssistZ.Services
             if (LabLogging)
                 Console.WriteLine($"[AssistZ] yaw utc={DateTime.UtcNow:HH:mm:ss.fff} ts={frameSeconds:0.000} shift={y.ShiftPixels:0.00} score={y.Score:0.000}");
             if (_motion != null && await _motion.MeasureAsync(_video.Preview, frameSeconds) is MotionSample m)
-                Console.WriteLine($"[AssistZ] motion utc={DateTime.UtcNow:HH:mm:ss.fff} ts={frameSeconds:0.000} dy={m.ShiftPixels:0} score={m.Score:0.0000} yaw={y.ShiftPixels:0.0}");
+            {
+                Motion.Add(DateTime.UtcNow, m.Score);
+                if (LabLogging) Console.WriteLine($"[AssistZ] motion utc={DateTime.UtcNow:HH:mm:ss.fff} ts={frameSeconds:0.000} dy={m.ShiftPixels:0} score={m.Score:0.0000} yaw={y.ShiftPixels:0.0}");
+            }
         }
 
         async Task AudioLoopAsync(MediaStreamTrack track, CancellationToken ct)
@@ -599,6 +603,13 @@ namespace AssistZ.Services
                 {
                     Console.WriteLine($"[AssistZ] ownshot end={ev.EndSample} was={label}");
                     label = "own shot";
+                    Events[i] = Events[i] with { Label = label, DistanceMeters = null, GunName = null, GunFamily = null };
+                }
+                // Video: a low-confidence "gunshot" that CLAP hears as footsteps, at centre, while the player is moving, is the player's own steps (MotionState.OwnSteps).
+                if (i >= 0 && MotionState.OwnSteps(label, clap, p, ev.AzimuthDegrees, Motion.IsMoving(ev.Time), SoundMarks.OwnMaxAzimuth))
+                {
+                    Console.WriteLine($"[AssistZ] ownsteps end={ev.EndSample} was={label}");
+                    label = "own move";
                     Events[i] = Events[i] with { Label = label, DistanceMeters = null, GunName = null, GunFamily = null };
                 }
                 // The open-set veto, on the final names: the burst vote counts the names as the probe gave them, as Lab/veto_cv.py did.
