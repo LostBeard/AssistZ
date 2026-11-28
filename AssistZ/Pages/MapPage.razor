@@ -3,6 +3,7 @@
 @using AssistZ.Components
 @using System.Globalization
 @inject HttpClient Http
+@inject SpawnDev.SpawnJS.SpawnJSRuntime JS
 
 <PageTitle>AssistZ map</PageTitle>
 
@@ -112,7 +113,19 @@
             _map = await EconomyMap.LoadAsync(Http, MapName);
             double w = World;
             _cx = w / 2; _cz = w / 2; _span = w; _scale = 1;
-            _status = $"{_map.Buildings.Count} lootable buildings, {_map.Items.Count} items";
+            _status = $"{_map.Buildings.Count} lootable buildings, {_map.Items.Count} items; loading loot tiers";
+            Find();
+            StateHasChanged();
+            try
+            {
+                _map.WithTiers(await TierMap.BuildingTiersAsync(JS, TierMap.Url(MapName), _map.Buildings));
+                _status = $"{_map.Buildings.Count} lootable buildings, {_map.Items.Count} items, loot tiers on";
+            }
+            catch (Exception ex)
+            {
+                // Without tiers the map still works: items light up in every tier, as before.
+                _status = $"{_map.Buildings.Count} lootable buildings, {_map.Items.Count} items; no loot tiers ({ex.Message})";
+            }
             Find();
         }
         catch (Exception ex)
