@@ -45,6 +45,9 @@ namespace AssistZ.Video
             return false;
         }
 
+        /// <summary>The centre for a shot while the rifle check (RiflePass) says the rifle is up. Live, 16 of 20 own M4 shots still named gunfire came at 10-21 degrees (2026-11-28); 25 covers them. Chosen on that run: fresh runs and the cost scene (shots from in front while aiming, Lab/own_cost.py) test it.</summary>
+        public const double RifleShotCentre = 25;
+
         /// <summary>How near in time a pass with the rifle up must be to the sound.</summary>
         public static readonly TimeSpan RifleWindow = TimeSpan.FromSeconds(1.5);
 

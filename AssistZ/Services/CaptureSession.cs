@@ -609,7 +609,8 @@ namespace AssistZ.Services
                 // Video: a gunshot from straight ahead while the player's own rifle is up is the player's (SightRules.OwnShot). Only with video on.
                 // The rifle check (RiflePass) when it runs; otherwise the detector's wide boxes (D-FINE-S only).
                 DateTime[]? rifleUp = Rifle?.RifleUpTimes() ?? Sight?.RifleUpTimes();
-                if (rifleUp != null && i >= 0 && SightRules.OwnShot(label, ev.AzimuthDegrees, ev.Time, rifleUp, SoundMarks.OwnMaxAzimuth))
+                double shotCentre = Rifle != null ? SightRules.RifleShotCentre : SoundMarks.OwnMaxAzimuth;
+                if (rifleUp != null && i >= 0 && SightRules.OwnShot(label, ev.AzimuthDegrees, ev.Time, rifleUp, shotCentre))
                 {
                     Console.WriteLine($"[AssistZ] ownshot end={ev.EndSample} was={label}");
                     label = "own shot";
