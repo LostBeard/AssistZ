@@ -28,7 +28,9 @@ def boxes(os_):
     plan = sys.argv[2] in ("plan", "plan2", "plan3", "plan4")
     # SEE_BOTTOM=880 drops boxes reaching that row of the 900 high picture: the player's own arms and raised rifle in first person (live, 2026-11-27).
     bottom = float(os.environ.get("SEE_BOTTOM", "1e9"))
-    return [d for o in os_ if o["kind"] in KINDS for d in o["found"] if d["label"] == "person" and d["conf"] >= (PLAN_BARS[o["kind"]] if plan else BAR) and not (sys.argv[2] in ("plan2", "plan3", "plan4") and o["kind"] != "full" and abs(d["y"] - 120) < 2) and d["y"] + d["h"] < bottom]
+    # SEE_KINDS=full,tile1 keeps only those passes: what a cheaper layout would have seen.
+    kinds = tuple(os.environ["SEE_KINDS"].split(",")) if os.environ.get("SEE_KINDS") else KINDS
+    return [d for o in os_ if o["kind"] in kinds for d in o["found"] if d["label"] == "person" and d["conf"] >= (PLAN_BARS[o["kind"]] if plan else BAR) and not (sys.argv[2] in ("plan2", "plan3", "plan4") and o["kind"] != "full" and abs(d["y"] - 120) < 2) and d["y"] + d["h"] < bottom]
 
 
 def allowance(near):
