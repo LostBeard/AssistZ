@@ -244,6 +244,8 @@
 			AzCalmInfectedTick(player, 0.1);
 		if (AZ_LAB_MODE == 32)
 			AzOwnSoundsTick(player, 0.1);
+		else if (AZ_LAB_RIFLE != "")
+			AzArmOnce(player);
 		if (AZ_LAB_MODE == 34)
 			AzSeeInfectedTick(player, 0.1);
 		if (AZ_LAB_MODE == 26 || AZ_LAB_MODE == 27)
@@ -875,6 +877,22 @@
 		Print("[AssistZ] mode 34 slot " + m_AzStatesSlot.ToString() + " type " + type + " at " + dist.ToString() + " m bearing " + bearing.ToString());
 		m_AzStatesSlot++;
 		m_AzStatesOut = true;
+	}
+
+	// -Rifle in any other mode: a loaded rifle in hands once, so the driver can aim while the mode's shooters fire (the own-shot rule's cost scene, docs/PLAN.md). Invulnerable, as mode 32.
+	protected bool m_AzArmed;
+
+	protected void AzArmOnce(PlayerBase player)
+	{
+		if (m_AzArmed || m_AzBeaconWarmup < AZ_BEACON_WARMUP)
+			return;
+		m_AzArmed = true;
+		player.SetAllowDamage(false);
+		Weapon_Base rifle = Weapon_Base.Cast(player.GetHumanInventory().CreateInHands(AZ_LAB_RIFLE));
+		if (rifle)
+			rifle.SpawnAmmo("", WeaponWithAmmoFlags.CHAMBER);
+		bool armed = rifle != null;
+		Print("[AssistZ] armed " + AZ_LAB_RIFLE + " ok=" + armed.ToString());
 	}
 
 	// Mode 32: the character alone makes the noise. Invulnerable, with a loaded rifle in hands; Lab/harness/drive_own.py walks, runs, crawls and fires it and logs when. Anything that pings is the player's own.

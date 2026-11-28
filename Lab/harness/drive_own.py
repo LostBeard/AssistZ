@@ -2,6 +2,7 @@
 Drives the lab character so it makes its own sounds, with nobody at the keyboard (lab mode 32): stands, walks, jogs, sprints, crouches, crawls, jumps, fires. Every phase's UTC is logged. Safety: before every step the foreground window must belong to the DayZ client PID recorded by launch_dayzdiag.ps1; otherwise it lets go of every key and stops.
 Usage: python drive_own.py <dayzdiag.pids.json> <out.json>                (lab mode 32: own sounds)
        python drive_own.py <dayzdiag.pids.json> <out.json> see <seconds>  (lab mode 34: keeps moving and sweeping the view while frames are saved, for video on a moving player)
+       python drive_own.py <dayzdiag.pids.json> <out.json> aim <seconds>      (holds the rifle up, 20 s at a time, never firing: the own-shot rule's cost scene)
        python drive_own.py <dayzdiag.pids.json> <out.json> screens <seconds>  (lab mode 34 with -DieAt: opens the pause menu, the map and the inventory, goes prone and crawls: what does video make of them?)
 """
 import atexit, ctypes, ctypes.wintypes as wt, datetime, json, sys, time
@@ -222,6 +223,22 @@ if len(sys.argv) > 3 and sys.argv[3] == "screens":
         phase("crawl", 12, (W,), reverse_each=6)
         key(X, True); time.sleep(0.1); key(X, False)
         wait(3)
+    let_go()
+    json.dump(log, open(out_path, "w"), indent=1)
+    print(f"done: {len(log['phases'])} phases -> {out_path}")
+    sys.exit(0)
+
+# "aim <seconds>": holds the rifle up without firing, in 20 s spells with 10 s lowered between, for the own-shot rule's cost scene: shots from
+# other players in front while the player aims must stay gunfire (docs/PLAN.md). The spells are logged as "aim" and "lowered".
+if len(sys.argv) > 3 and sys.argv[3] == "aim":
+    until = time.time() + float(sys.argv[4])
+    while time.time() < until:
+        seg = {"name": "aim", "start_utc": utc()}
+        button(RIGHT, True)
+        wait(20)
+        button(RIGHT, False)
+        seg["end_utc"] = utc(); log["phases"].append(seg)
+        phase("lowered", 10)
     let_go()
     json.dump(log, open(out_path, "w"), indent=1)
     print(f"done: {len(log['phases'])} phases -> {out_path}")
