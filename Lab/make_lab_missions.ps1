@@ -10,7 +10,7 @@ param(
     [ValidateSet(0, 1, 2, 3)][int]$Weather = 0,
     # A map survey resumes from this column (x in metres).
     [int]$MapStartX = 0,
-    # Mode 34: the hour of day to set (with clear weather unless -Weather says otherwise); -1 leaves the mission's own.
+    # Modes 32 and 34: the hour of day to set (with clear weather unless -Weather says otherwise); -1 leaves the mission's own.
     [int]$Hour = -1,
     # Mode 34: a map to open, and the character dies this many seconds in, for the death screen. 0 = off.
     [int]$DieAt = 0

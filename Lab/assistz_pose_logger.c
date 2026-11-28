@@ -889,6 +889,14 @@
 		if (m_AzOwnArmed)
 			return;
 		m_AzOwnArmed = true;
+		// -Hour, as mode 34: rifle frames for video were all dusk or night without it (2026-11-28).
+		if (AZ_LAB_HOUR >= 0)
+		{
+			GetGame().GetWorld().SetDate(2026, 6, 15, AZ_LAB_HOUR, 0);
+			if (AZ_LAB_WEATHER == 0)
+				AzWeatherSet(0.1, 0, 0, 15);
+		}
+		AzWorldLog("hour", AZ_LAB_HOUR, player.GetPosition());
 		// A different rifle from run to run, so training on own shots is not training on one sound.
 		string ownRifle = "AKM";
 		int ownPick = Math.RandomInt(0, 4);
