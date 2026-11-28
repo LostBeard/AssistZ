@@ -24,7 +24,7 @@
     <!-- SpawnJS pinned to the version SpawnDev.ILGPU.ML requires so the graph does not resolve two. -->
     <PackageReference Include="SpawnDev.SpawnJS" Version="3.0.12" />
     <PackageReference Include="SpawnDev.SpawnJS.Blazor" Version="3.0.8" />
-    <PackageReference Include="SpawnDev.ILGPU.ML" Version="5.8.36" />
+    <PackageReference Include="SpawnDev.ILGPU.ML" Version="5.8.37" />
     <!-- 5.4.15: the canvas renderers size the attached canvas to the frame (ML local.15 alone would resolve 5.4.15-local.5). -->
     <PackageReference Include="SpawnDev.ILGPU" Version="5.4.54" />
     <!-- WORKAROUND for dotnet/runtime#135090 (TJ approved 2026-11-23): a boot file the browser cached as an error (GitHub Pages
