@@ -87,7 +87,8 @@ for frames_dir, res in zip(args[0::2], args[1::2]):
     results = json.load(open(res))
     for o in results:
         by[o["file"]].append(o)
-    frames = sorted(by, key=lambda f: float(man[f]["game"]))
+    # Only frames in the manifest: a thinned manifest (frames_thin) scores what a slower rate would have seen.
+    frames = sorted((f for f in by if f in man), key=lambda f: float(man[f]["game"]))
     # plan4: vision says nothing while the inventory is open.
     if sys.argv[2] == "plan4":
         shut = set(json.load(open(os.path.join(frames_dir, "inventory.json"))))
