@@ -28,6 +28,8 @@
     [SupplyParameterFromQuery(Name = "person")] public int? PersonClass { get; set; }
     [SupplyParameterFromQuery(Name = "opt")] public int? Optimise { get; set; }
     [SupplyParameterFromQuery(Name = "levels")] public string? Levels { get; set; }
+    /// <summary>?crop=x,y,w,h: also embed that region of each frame (kind "crop"), e.g. the lower centre-right where a raised rifle shows, for Lab/rifle_dino.py.</summary>
+    [SupplyParameterFromQuery(Name = "crop")] public string? Crop { get; set; }
     string _status = "ready";
 
     // Square tiles that leave out the HUD strip at the bottom of a 1600x900 frame. The hotbar's items differ between runs, so they must not reach the embedding.
@@ -245,7 +247,10 @@
                 using var ctx = canvas.Get2DContext(new CanvasRenderingContext2DSettings { WillReadFrequently = true });
                 ctx.DrawImage(bitmap, 0, 0);
                 // The whole frame, as the app would hand it over: the pipeline's own centre crop applies.
-                await EmbedAsync(dino, ctx, name, "center", 0, 0, w, h);
+                if (Crop is { Length: > 0 } && Crop.Split(',') is { Length: 4 } c)
+                    await EmbedAsync(dino, ctx, name, "crop", int.Parse(c[0]), int.Parse(c[1]), int.Parse(c[2]), int.Parse(c[3]));
+                else
+                    await EmbedAsync(dino, ctx, name, "center", 0, 0, w, h);
                 if (Tiles == 1)
                     for (int t = 0; t < TileLefts.Length; t++)
                         await EmbedAsync(dino, ctx, name, $"tile{t}", TileLefts[t], 0, TileSize, TileSize);

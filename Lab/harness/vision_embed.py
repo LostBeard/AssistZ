@@ -74,6 +74,9 @@ async def main():
     else:
         raise SystemExit("the page never showed its file input")
     await asyncio.sleep(1)
+    # Runtime.enable replays the tab's earlier console: a second run in one tab took the first run's vectors as its own and ended at once ("999 vectors in 0 s", 2026-11-28). Start clean.
+    tab.rows.clear()
+    tab.done = False
     doc = await tab.call("DOM.getDocument")
     node = await tab.call("DOM.querySelector", nodeId=doc["result"]["root"]["nodeId"], selector="#az-frames")
     await tab.call("DOM.setFileInputFiles", nodeId=node["result"]["nodeId"], files=files)
@@ -83,6 +86,9 @@ async def main():
         if time.time() - t0 > 7200:
             raise SystemExit("timed out: " + str(tab.notes[-3:]))
     print(f"{len(tab.rows)} vectors in {time.time() - t0:.0f} s", flush=True)
+    names = {r[0] for r in tab.rows}
+    if not names <= {os.path.basename(f) for f in files}:
+        raise SystemExit("vectors for frames not in this run: the console was not clean")
     if not tab.rows:
         raise SystemExit("no vectors: " + str(tab.notes[-3:]))
     ms = np.array([r[2] for r in tab.rows])
