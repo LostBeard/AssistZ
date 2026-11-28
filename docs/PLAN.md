@@ -49,6 +49,9 @@ Lab mode 32 (the character alone with a rifle), the app on the real share picker
 - Next for video: D-FINE-N speed, fewer passes (whole frame and the middle tile), the bottom-edge rule; then fresh runs as written above.
 - **Fewer passes, scored on the 20 lab runs (D-FINE-S setup, arm's reach rule, `SEE_KINDS`):** all four passes 37 and 37 of 39 slots (still, moving); **three tiles, no whole frame: 36 and 36**, same false sightings, a quarter less GPU; whole frame and middle tile 36 and 35 (moving at the 90% limit); whole frame alone 23 and 28. The layout is chosen with the live speed of each, and D-FINE-N measured the same way, before the fresh runs.
 
+### Deployed to Pages, 2026-11-28 04:10 UTC (TJ: "you can deploy")
+8a6072f: quiet radar, open-set veto, easier-to-see icons, ML 5.8.37; video only with `?see=1`. Checked in Chrome: the site boots with that build and serves all four probe files. Not checked there: Name sounds (a 620 MB first download), the same path as the lab's live runs. **TJ plays it next: that is the test that counts.** Known going in: own rifle shots still show as gunfire a good part of the time.
+
 ### Live speed runs, and the own rifle (2026-11-27, after TJ answered the firewall prompt)
 Lab mode 32 live, driver, ML 5.8.37, `Lab/live_sight.py` and `Lab/own_live_score.py`. `L:\AssistZLabWork\live_s3tiles`, `live_n4`.
 | Live | D-FINE-S, 4 passes (first run) | D-FINE-S, 3 tiles | D-FINE-N, 4 passes |
