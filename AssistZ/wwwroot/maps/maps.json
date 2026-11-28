@@ -1,3 +1,6 @@
 {
-  "nasdara": { "satellite": "maps/nasdara/satellite.jpg", "worldSize": 15360 }
+  "chernarusplus": { "tiles": "maps/chernarusplus/sat", "worldSize": 15360, "levels": 6 },
+  "enoch": { "tiles": "maps/enoch/sat", "worldSize": 12800, "levels": 6 },
+  "sakhal": { "tiles": "maps/sakhal/sat", "worldSize": 15360, "levels": 6 },
+  "nasdara": { "tiles": "maps/nasdara/sat", "worldSize": 16384, "levels": 6 }
 }

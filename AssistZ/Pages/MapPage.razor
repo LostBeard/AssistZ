@@ -35,10 +35,21 @@
     {
         <svg class="map-svg" viewBox="@ViewBox" @onwheel="Wheel" @onwheel:preventDefault @onmousedown="Down" @onmousemove="Move" @onmouseup="Up" @onmouseleave="Up" @onclick="Click" @ref="_svg">
             <rect x="0" y="@F(-World)" width="@F(World)" height="@F(World)" class="map-ground" />
-            @if (_satellite is (string href, float size) && _showSatellite)
+            @if (_satellite is SatTiles sat && _showSatellite)
             {
-                @* The game's own satellite texture, north up, covering 0 to worldSize on both axes (wwwroot/maps/NOTICE.md). *@
-                <image href="@href" x="0" y="@F(-size)" width="@F(size)" height="@F(size)" preserveAspectRatio="none" class="map-satellite" />
+                @* The game's own satellite image (wwwroot/maps/NOTICE.md), as tiles: the whole map at level 0 behind, then only the tiles in view at the level the zoom needs. *@
+                <image @key="sat.Url(0, 0, 0)" href="@sat.Url(0, 0, 0)" x="0" y="@F(-sat.WorldSize)" width="@F(sat.WorldSize)" height="@F(sat.WorldSize)" preserveAspectRatio="none" class="map-satellite" />
+                int level = sat.LevelFor(_span);
+                if (level > 0)
+                {
+                    double t = sat.TileMetres(level);
+                    foreach (var (tx, ty) in sat.Visible(level, _cx, _cz, _span))
+                    {
+                        string url = sat.Url(level, tx, ty);
+                        @* a hair larger than the tile, so no seams show between neighbours *@
+                        <image @key="url" href="@url" x="@F(tx * t)" y="@F(ty * t - sat.WorldSize)" width="@F(t * 1.003)" height="@F(t * 1.003)" preserveAspectRatio="none" class="map-satellite" />
+                    }
+                }
             }
             @foreach (var zone in _map.Zones)
             {
@@ -105,7 +116,7 @@
     void ToggleUsage(string cls) { if (!_hidden.Remove(cls)) _hidden.Add(cls); _filterVersion++; }
     void TierChanged() { _tierMask = (byte)TierFilter; _filterVersion++; }
     /// <summary>The map's satellite image and world size from wwwroot/maps/maps.json; null when there is none (the game assets can be removed in one step, docs/PLAN.md).</summary>
-    (string Href, float Size)? _satellite;
+    SatTiles? _satellite;
     bool _showSatellite = true;
 
     async Task LoadSatelliteAsync()
@@ -115,7 +126,7 @@
         {
             using var doc = System.Text.Json.JsonDocument.Parse(await Http.GetStringAsync("maps/maps.json"));
             if (doc.RootElement.TryGetProperty(MapName, out var e))
-                _satellite = (e.GetProperty("satellite").GetString()!, e.GetProperty("worldSize").GetSingle());
+                _satellite = new SatTiles(e.GetProperty("tiles").GetString()!, e.GetProperty("worldSize").GetSingle(), e.GetProperty("levels").GetInt32());
         }
         catch (Exception) { }   // no maps.json, or no entry: dots on dark, as before
     }
