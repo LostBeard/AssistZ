@@ -4,6 +4,16 @@ READ THIS FIRST, after any context reset. Keep it current: when TJ and an agent 
 
 Other sources, in order: `../dayz_assistive_system_overview.md` (one folder above this repo: the original architecture and Cortana addendum), `docs/roadmap.md` (TJ's tracking wishes, what is verified done), `docs/dayz-audio-findings.md` (measured facts), `docs/lab-handoff.md` (running lab record).
 
+## Where the session stopped, 2026-11-29 (TJ asked to wind down)
+- **Live on Pages: 6cc740f.** The map (`/map`: tiers, search, filters, events, zones, satellite tiles for all four maps) and the own-steps rule, on by default (TJ). The own-shot fix stays behind `?rifle=1` (TJ: "Not yet"); video sightings stay behind `?see=1`.
+- **Repo:** all pushed, last commit is this note. 152 tests pass. Nothing running; the lab server on 5390 is stopped.
+- **Open, in order:**
+  1. Own-steps rule: more cost data, since 0 of 7 is too few to show 2% and about 150 are needed (mode 28 fires about 4 shots a minute). Plus a run where walking is heard as gunshot, to show it helps.
+  2. SpawnDev ML is at 5.8.44 (Lore's SpawnGen uses it); AssistZ is on 5.8.37. TJ asked early on for the newer SpawnDev updates.
+  3. Map: the 1 m satellite level (about 4x the size), heightmap tiles for 3D (TJ's 2015 viewer tiled both), place names.
+  4. Location from video, and the LLM helper using `EconomyMap`'s queries as tools (TJ's goal: "tell what I am looking for and it will help me find places on the current map near me").
+- **GPU:** shared with Lore on NV1080; ask before using it.
+
 ## START HERE: restart, 2026-11-27 (TJ: "As of right now, AssistZ does not assist at all")
 
 TJ's words: "Currently it does nothing useful. So much "noise" on the radar from things that are either not there, wrongly labeld or don't matter that real things that DO matter are drowned out or mislabeled, positioned incorrectly or other. There have been SpawnDev. librariy updates since yo ulast worked on AssistZ that should be used, and I would like to start work on the ML that uses the video stream as the part that uses the audio stream is gettign us nowhere fast at the cost of limited resources. If yo uhave some actual good ideas for gettign the audio workign better I am down for tryign them, but I think the video stream part will help strengthen the audio data so we can actually get some useful information from the streams like current location, and map related stuff like resources nearby that may be of use. one of the features i would like to add eventually woudl be a the ability to talk to an llm in AssistZ that I can tell what I am lookign for and it will help me find palces on the current map near me that may have them."
